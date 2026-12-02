@@ -1,0 +1,276 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   FORM COACH: EXERCISE LIBRARY
+   Every lift in the app is defined in this file. To add one, copy a block
+   (the hip thrust at the bottom is a good template), give it a new key,
+   and adjust the numbers. Save and refresh, and it appears on the home screen.
+
+   ── Fields ──
+   name, view        card title, and a filming tip (also shown while setting up)
+   figure            stick figure for the card on a 100×100 grid:
+                     lines = polylines of [x,y] points (first one is drawn red),
+                     head = [x,y], floor = y of the floor line, thin = line indexes drawn thinner (bars)
+   signal(f)         one number that STARTS HIGH, DROPS during the rep, then RETURNS.
+                     A rep counts when it drops by `enter` degrees and the total drop is ≥ `minRange`.
+                     (Lifts that start bent, e.g. a press, use 180 - angle.)
+   tail              ms to keep recording after the rep returns (default 350; longer to catch a jump)
+   ecc               'down' = lowering happens while the signal drops (squat);
+                     'up'   = lowering happens on the way back (curl, press, hip thrust)
+   show(f)           live text under the lift name
+   criteria          the checks; the weights (w) must add up to 100.
+                     score(R) returns 0–1; lin(x, good, bad) gives 1 at `good`, 0 at `bad`, a straight line between
+                     val(R)  short text of what was measured (shown in the results)
+                     cue     a few words, spoken after a bad rep (can be a function of R)
+                     fix, drill   coaching text shown in "What to fix first"
+
+   ── What R holds for each rep ──
+   R.F      every frame of the rep (array of f)       R.T    their times in ms
+   R.bf     the frame at the bottom of the signal     R.after frames from that point on
+   R.ecc    lowering time in seconds
+   R.ctx    {allow, allowL}: personal squat / lunge lean limits from your limb lengths;
+            {heel, heelB, neck, shFlex, hipY}: values measured in your start position
+
+   ── What each frame f holds (side-on view, side nearest the camera) ──
+   knee, kneeB     knee angle, near / far leg (180 = straight)
+   hip             shoulder-hip-knee angle (180 = standing tall)
+   elbow           shoulder-elbow-wrist angle
+   shFlex          hip-shoulder-elbow angle (0 = arm by side, 180 = overhead)
+   lean            torso angle from vertical; + forward, − leaning back
+   thigh           thigh angle from horizontal; + = hip above knee, 0 = parallel
+   shFoot, wrFoot  shoulder / wrist ahead of mid-foot, as a fraction of leg length
+   heel, heelB     heel height above toe (fraction of shin length)
+   sag             hip below (+) or above (−) the shoulder-ankle line, fraction of torso
+   wrSh            wrist ahead of shoulder, fraction of upper-arm length
+   neck            ear-shoulder-hip angle
+   hipY            hip height in the picture (in torso lengths; smaller = higher)
+   shWr            wrist below shoulder, in upper-arm lengths (≈0 = chest on the floor in a push-up)
+   foreV           forearm angle from vertical (0 = wrist stacked over elbow)
+   shin            shin angle from vertical; + = knee ahead of ankle
+   seg             raw segment lengths {torso, femur, tibia, arm}
+   ═══════════════════════════════════════════════════════════════════════ */
+(()=>{
+// helpers, no need to edit
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const lin=(x,good,bad)=>clamp((x-bad)/(good-bad),0,1);
+const mx=(F,k)=>Math.max(...F.map(f=>f[k])), mn=(F,k)=>Math.min(...F.map(f=>f[k]));
+const plankFrames=R=>{const G=R.F.filter(f=>Math.abs(f.lean)>65);return G.length?G:[R.bf]};
+const durS=R=>(R.T[R.T.length-1]-R.T[0])/1000;
+const jumpH=R=>Number.isFinite(R.ctx.hipY)?R.ctx.hipY-mn(R.after,'hipY'):NaN;
+const iMax=(F,k)=>{let j=0;F.forEach((f,i)=>{if(f[k]>F[j][k])j=i});return j};
+const holdTime=(R,test)=>{let d=0;for(let i=1;i<R.F.length;i++)if(test(R.F[i]))d+=(R.T[i]-R.T[i-1])/1000;return d};
+const r0=x=>Math.round(x);
+const tempo=(good,bad)=>({id:'tempo',label:'Control on the way down',w:0,score:R=>lin(R.ecc,good,bad),val:R=>`${R.ecc.toFixed(1)} s lowering (aim ≥ ${good} s)`,cue:'Slow the lowering',
+  fix:`Rushed eccentrics bounce out of position and hide weak points. Count "one-and-two" on the way down.`,drill:'Tempo sets: 3 s down, 1 s pause, normal up, at 60–70% of your usual load.'});
+const W=(c,w)=>({...c,w});
+
+window.EXERCISES={
+ squat:{figure:{lines:[[[50,32],[30,58],[58,61],[50,86],[63,88]],[[50,32],[61,42],[67,35]],[[36,32],[66,32]]],head:[52,23],floor:92,thin:[2]},
+  name:'Squat',view:'Side-on, phone at hip height',signal:f=>f.knee,enter:20,minRange:30,ecc:'down',show:f=>`Knee ${r0(f.knee)}° · Lean ${r0(f.lean)}°`,
+  criteria:[
+   {id:'depth',label:'Depth',w:30,score:R=>lin(mn(R.F,'thigh'),5,30),val:R=>{const x=mn(R.F,'thigh');return x<=0?`${r0(-x)}° below parallel`:`${r0(x)}° above parallel`},cue:'Sit deeper',
+    fix:'Get the hip crease level with or just below the top of the knee. If you stall above that, it is usually ankle mobility, hip mobility or confidence at the bottom — not strength.',drill:'Pause goblet squats (3 s in the hole) and knee-to-wall ankle mobilisations, 2 × 10 each side before squatting.'},
+   {id:'lean',label:'Torso angle for your build',w:25,score:R=>lin(mx(R.F,'lean'),R.ctx.allow,R.ctx.allow+25),val:R=>`${r0(mx(R.F,'lean'))}° forward lean (your limit ${R.ctx.allow}°)`,cue:'Chest up, brace',
+    fix:'Your lean limit is set from your thigh-to-torso ratio — longer thighs earn more lean. Going past it usually means hips rising first or losing your brace.',drill:'Front-loaded squats (goblet or front squat) and heel-elevated squats to teach an upright torso; big breath and brace before every rep.'},
+   {id:'balance',label:'Balance over mid-foot',w:15,score:R=>lin(Math.abs(R.bf.shFoot),.12,.35),val:R=>`shoulders ${r0(Math.abs(R.bf.shFoot)*100)}% of leg length ${R.bf.shFoot>0?'ahead of':'behind'} mid-foot at the bottom`,cue:'Weight on mid-foot',
+    fix:'The bar (your shoulders) should stay stacked over the middle of the foot. Drifting forward loads the lower back; sitting back too far tips you onto your heels.',drill:'Squat with toes lightly lifted for a set to feel mid-foot pressure, then grip the floor with the whole foot.'},
+   {id:'heels',label:'Heels down',w:10,score:R=>lin(mx(R.F,'heel')-R.ctx.heel,.04,.14),val:R=>(mx(R.F,'heel')-R.ctx.heel)>.06?'heels lifting':'heels stayed down',cue:'Keep heels down',
+    fix:'Heels rising means the ankles have run out of range, so the knees can’t travel forward enough.',drill:'Knee-to-wall ankle drill, calf stretching, or squat with small plates / squat shoes under the heels while you build range.'},
+   W(tempo(1.2,.4),10),
+   {id:'lockout',label:'Full lockout',w:10,score:R=>lin(Math.min(mx(R.after,'knee'),mx(R.after,'hip')),170,150),val:R=>`hips ${r0(mx(R.after,'hip'))}°, knees ${r0(mx(R.after,'knee'))}° at the top`,cue:'Stand all the way up',
+    fix:'Finish each rep by squeezing the glutes and standing tall so every rep has the same full range.',drill:'Pause 1 s at the top of each rep.'}]},
+ deadlift:{figure:{lines:[[[62,38],[34,46],[48,66],[44,88],[56,88]],[[62,38],[61,55],[60,70]],[[46,74],[74,74]]],head:[71,33],floor:90,thin:[2]},
+  name:'Deadlift / RDL',view:'Side-on, start standing',signal:f=>f.hip,enter:25,minRange:40,ecc:'down',show:f=>`Hip ${r0(f.hip)}° · Knee ${r0(f.knee)}°`,
+  criteria:[
+   {id:'hinge',label:'Hinge, not squat',w:15,score:R=>lin(R.bf.knee,110,85),val:R=>`knees ${r0(R.bf.knee)}° at the bottom`,cue:'Push hips back',
+    fix:'A deadlift is a hip hinge: hips travel back, shins stay fairly vertical. Knees bending too much turns it into a squat and pushes the bar round the knees.',drill:'Dowel hip hinge (dowel touching head, upper back and tailbone) and wall hinges — push your bum back to touch a wall 15–20 cm behind you.'},
+   {id:'path',label:'Bar close to the body',w:25,score:R=>{const G=R.F.filter(f=>f.hip<150);return lin(Math.max(...(G.length?G:[R.bf]).map(f=>Math.abs(f.wrFoot))),.1,.28)},val:R=>`hands drift up to ${r0(Math.max(...R.F.map(f=>Math.abs(f.wrFoot)))*100)}% of leg length from mid-foot`,cue:'Keep the bar close',
+    fix:'The bar should travel in a straight line over mid-foot, dragging up the shins and thighs. Every centimetre it drifts forward adds load to the lower back.',drill:'Lats on: "squeeze oranges in your armpits". Paused deadlifts just below the knee.'},
+   {id:'together',label:'Hips and chest rise together',w:20,score:R=>{const kb=R.bf.knee,j=R.after.find(f=>f.knee>=kb+15);return j?lin(R.bf.lean-j.lean,8,0):1},val:R=>{const kb=R.bf.knee,j=R.after.find(f=>f.knee>=kb+15);return j?`chest rose ${r0(R.bf.lean-j.lean)}° while knees straightened 15°`:'stiff-leg pattern'},cue:'Chest and hips together',
+    fix:'If the hips shoot up first, the lift turns into a stiff-leg pull with your back doing the work.',drill:'“Push the floor away” cue; paused deadlifts 2 cm off the floor; tempo pulls.'},
+   {id:'lockout',label:'Lockout without leaning back',w:20,score:R=>lin(mx(R.after,'hip'),170,150)*lin(-mn(R.after,'lean'),8,20),val:R=>`hips ${r0(mx(R.after,'hip'))}° at the top, ${r0(Math.max(0,-mn(R.after,'lean')))}° lean back`,cue:'Squeeze glutes, stand tall',
+    fix:'Finish with glutes, standing tall — don’t hyperextend the lower back at the top.',drill:'Banded hip thrusts and pull-throughs; 1 s glute squeeze at lockout.'},
+   {id:'neck',label:'Neutral neck',w:10,score:R=>lin(R.ctx.neck-mn(R.F,'neck'),12,35),val:R=>`${r0(Math.max(0,R.ctx.neck-mn(R.F,'neck')))}° of head tilt`,cue:'Tuck the chin',
+    fix:'Cranking the head up to look in the mirror kinks the neck. Keep a long neck, eyes on the floor a couple of metres ahead.',drill:'Make a "double chin" before each pull.'},
+   W(tempo(1,.3),10)]},
+ pushup:{figure:{lines:[[[72,56],[44,63],[28,67],[12,71]],[[72,56],[73,67],[72,78]]],head:[81,50],floor:80},
+  name:'Push-up',view:'Side-on, phone at floor level',signal:f=>f.elbow,enter:20,minRange:30,ecc:'down',show:f=>`Elbow ${r0(f.elbow)}°`,
+  criteria:[
+   {id:'depth',label:'Depth',w:30,score:R=>lin(mn(R.F,'elbow'),90,130),val:R=>`elbows ${r0(mn(R.F,'elbow'))}° at the bottom`,cue:'Chest to the floor',
+    fix:'Lower until the elbows are at 90° or less — chest a fist from the floor.',drill:'Eccentric push-ups (5 s down) or hands-elevated push-ups through full range.'},
+   {id:'line',label:'Straight body line',w:30,score:R=>lin(Math.max(mx(R.F,'sag'),-mn(R.F,'sag')),.08,.22),val:R=>mx(R.F,'sag')>=-mn(R.F,'sag')?`hips sagged ${r0(mx(R.F,'sag')*100)}% of torso`:`hips piked ${r0(-mn(R.F,'sag')*100)}% of torso`,cue:R=>mx(R.F,'sag')>=-mn(R.F,'sag')?'Squeeze glutes, hips up':'Drop the hips into line',
+    fix:'Ears, shoulders, hips and ankles should stay in one line, like a moving plank.',drill:'Plank holds with glutes and quads squeezed, 3 × 30 s; then push-ups from a raised surface.'},
+   {id:'lockout',label:'Full lockout',w:15,score:R=>lin(mx(R.after,'elbow'),165,145),val:R=>`elbows ${r0(mx(R.after,'elbow'))}° at the top`,cue:'Lock out at the top',
+    fix:'Press all the way until the arms are straight and the shoulder blades spread.',drill:'Push-up plus: push the floor away at the top for 1 s.'},
+   {id:'hands',label:'Hands under shoulders',w:10,score:R=>lin(Math.abs(R.bf.wrSh),.3,.7),val:R=>`hands ${Math.abs(R.bf.wrSh)<.3?'stacked under':R.bf.wrSh>0?'ahead of':'behind'} shoulders`,cue:'Stack hands under shoulders',
+    fix:'At the bottom, wrists should be roughly under the elbows and just below the shoulders.',drill:'Set up in a plank first, then lower straight down.'},
+   W(tempo(1,.3),15)]},
+ press:{figure:{lines:[[[48,32],[48,58],[48,74],[48,90],[58,90]],[[48,32],[49,19],[49,6]],[[34,6],[64,6]]],head:[52,22],floor:92,thin:[2]},
+  name:'Overhead press',view:'Side-on, whole body in shot',signal:f=>180-f.elbow,enter:20,minRange:45,ecc:'up',show:f=>`Elbow ${r0(f.elbow)}° · Arm ${r0(f.shFlex)}°`,
+  criteria:[
+   {id:'lockout',label:'Arms locked out',w:25,score:R=>lin(mx(R.F,'elbow'),168,145),val:R=>`elbows ${r0(mx(R.F,'elbow'))}° at the top`,cue:'Punch to lockout',
+    fix:'Finish every rep with straight arms.',drill:'Pin presses or Z-press at a lighter load.'},
+   {id:'overhead',label:'Bar over the head, not in front',w:25,score:R=>lin(mx(R.F,'shFlex'),165,140),val:R=>`arms ${r0(mx(R.F,'shFlex'))}° from the torso`,cue:'Head through at the top',
+    fix:'At lockout the bar should sit over the back of the head and mid-foot, biceps by the ears. Stopping short means tight lats or thoracic spine.',drill:'Wall slides, lat stretches and thoracic extensions over a foam roller.'},
+   {id:'lean',label:'No leaning back',w:25,score:R=>lin(-mn(R.F,'lean'),8,25),val:R=>`${r0(Math.max(0,-mn(R.F,'lean')))}° lean back`,cue:'Squeeze glutes, ribs down',
+    fix:'Leaning back turns it into an incline press and loads the lower back.',drill:'Half-kneeling single-arm press; squeeze glutes hard on every rep.'},
+   {id:'range',label:'Full range at the bottom',w:15,score:R=>lin(Math.min(mn(R.F.slice(0,5),'elbow'),mn(R.F.slice(-6),'elbow')),95,125),val:R=>`elbows ${r0(Math.min(mn(R.F.slice(0,5),'elbow'),mn(R.F.slice(-6),'elbow')))}° at the bottom`,cue:'Bring it back to your chin',
+    fix:'Lower the bar to chin or collarbone height each rep.',drill:'Pause 1 s at the bottom.'},
+   W(tempo(1,.3),10)]},
+ lunge:{figure:{lines:[[[48,28],[48,54],[70,57],[70,82],[80,84]],[[48,54],[36,74],[18,74]],[[48,28],[54,42],[52,54]]],head:[50,18],floor:92},
+  name:'Lunge / split squat',view:'Side-on, start standing',signal:f=>Math.min(f.knee,f.kneeB),enter:25,minRange:35,ecc:'down',show:f=>`Knees ${r0(f.knee)}° / ${r0(f.kneeB)}°`,
+  criteria:[
+   {id:'depth',label:'Front leg depth',w:25,score:R=>lin(Math.min(R.bf.knee,R.bf.kneeB),100,135),val:R=>`front knee ${r0(Math.min(R.bf.knee,R.bf.kneeB))}°`,cue:'Drop the back knee lower',
+    fix:'Aim for the front thigh roughly parallel, front knee around 90°.',drill:'Split squats with the back knee touching a pad or folded mat each rep.'},
+   {id:'back',label:'Back knee towards the floor',w:15,score:R=>lin(Math.max(R.bf.knee,R.bf.kneeB),115,150),val:R=>`back knee ${r0(Math.max(R.bf.knee,R.bf.kneeB))}°`,cue:'Back knee down',
+    fix:'Sink straight down between your feet rather than lunging forward over the front foot.',drill:'Static split squats before walking lunges.'},
+   {id:'torso',label:'Tall torso for your build',w:25,score:R=>lin(mx(R.F,'lean'),R.ctx.allowL,R.ctx.allowL+25),val:R=>`${r0(mx(R.F,'lean'))}° lean (your limit ${R.ctx.allowL}°)`,cue:'Stay tall',
+    fix:'A slight forward lean is fine (and loads the glutes); folding over the front leg isn’t.',drill:'Goblet-hold split squats to keep the chest up.'},
+   {id:'heel',label:'Front heel down',w:15,score:R=>lin(R.bf.knee<R.bf.kneeB?R.bf.heel-R.ctx.heel:R.bf.heelB-R.ctx.heelB,.04,.14),val:R=>((R.bf.knee<R.bf.kneeB?R.bf.heel-R.ctx.heel:R.bf.heelB-R.ctx.heelB)>.06)?'front heel lifting':'front heel stayed down',cue:'Drive through the front heel',
+    fix:'A lifting front heel means the stance is too short or the ankle is tight.',drill:'Lengthen the stance slightly; ankle mobility work.'},
+   W(tempo(1,.3),10),
+   {id:'lockout',label:'Stand tall between reps',w:10,score:R=>lin(mx(R.after.map(f=>({v:Math.min(f.knee,f.kneeB)})),'v'),165,145),val:R=>`knees ${r0(mx(R.after.map(f=>({v:Math.min(f.knee,f.kneeB)})),'v'))}° when standing`,cue:'Finish tall',
+    fix:'Return to fully straight legs between reps.',drill:'Pause 1 s standing.'}]},
+ curl:{figure:{lines:[[[48,28],[48,56],[48,73],[48,90],[58,90]],[[48,28],[48,44],[60,35]]],head:[50,18],floor:92},
+  name:'Bicep curl',view:'Side-on, curling arm nearest camera',signal:f=>f.elbow,enter:25,minRange:50,ecc:'up',show:f=>`Elbow ${r0(f.elbow)}°`,
+  criteria:[
+   {id:'ext',label:'Full stretch at the bottom',w:25,score:R=>lin(Math.min(mx(R.F.slice(0,6),'elbow'),mx(R.F.slice(-6),'elbow')),155,130),val:R=>`elbow opens to ${r0(Math.min(mx(R.F.slice(0,6),'elbow'),mx(R.F.slice(-6),'elbow')))}°`,cue:'Straighten fully',
+    fix:'Lower until the arm is nearly straight — the stretched range is where a lot of the growth comes from.',drill:'Drop the weight 10–20% and own the bottom 1/3.'},
+   {id:'top',label:'Full squeeze at the top',w:20,score:R=>lin(mn(R.F,'elbow'),50,80),val:R=>`elbow closes to ${r0(mn(R.F,'elbow'))}°`,cue:'Curl all the way up',
+    fix:'Bring the forearm up until it meets the bicep and squeeze.',drill:'1 s squeeze at the top of each rep.'},
+   {id:'elbow',label:'Elbows pinned',w:25,score:R=>lin(mx(R.F,'shFlex')-mn(R.F,'shFlex'),15,40),val:R=>`upper arm swung ${r0(mx(R.F,'shFlex')-mn(R.F,'shFlex'))}°`,cue:'Pin your elbows',
+    fix:'If the elbow drifts forward the front delt takes over. Upper arm stays by your side.',drill:'Back against a wall, or preacher / spider curls.'},
+   {id:'swing',label:'No body swing',w:20,score:R=>lin(mx(R.F,'lean')-mn(R.F,'lean'),5,18),val:R=>`torso rocked ${r0(mx(R.F,'lean')-mn(R.F,'lean'))}°`,cue:'No swinging',
+    fix:'Rocking the torso means the weight is too heavy for strict reps.',drill:'Drop the load; seated or wall curls.'},
+   W(tempo(1.5,.5),10)]},
+ // ── Worked example of adding a lift: copy this block, rename the key, change the numbers ──
+ hipthrust:{figure:{lines:[[[22,52],[52,48],[72,52],[72,80],[82,80]],[[12,58],[32,58]],[[22,58],[22,80]]],head:[13,48],floor:80,thin:[1,2]},
+  name:'Hip thrust / glute bridge',view:'Side-on, phone at bench height',
+  signal:f=>180-f.hip,      // starts high at the bottom, drops as the hips extend
+  enter:20,minRange:40,ecc:'up',show:f=>`Hip ${r0(f.hip)}° · Knee ${r0(f.knee)}°`,
+  criteria:[
+   {id:'lockout',label:'Full hip extension',w:35,score:R=>lin(mx(R.F,'hip'),172,150),val:R=>`hips reach ${r0(mx(R.F,'hip'))}°`,cue:'Drive the hips all the way up',
+    fix:'Finish with shoulders, hips and knees in one straight line — the last few degrees are where the glutes work hardest.',drill:'Banded glute bridges with a 2 s squeeze, 2 × 15.'},
+   {id:'shin',label:'Shins vertical at the top',w:20,score:R=>lin(Math.abs(R.bf.knee-90),10,30),val:R=>`knees ${r0(R.bf.knee)}° at the top (aim ~90°)`,cue:R=>R.bf.knee>90?'Bring your feet closer':'Move your feet further out',
+    fix:'Feet too far away turns it into a hamstring exercise; too close and the quads take over. Shins vertical at lockout.',drill:'Film one set and shift the feet until the knees sit at 90° at the top.'},
+   {id:'pause',label:'Hold the squeeze',w:20,score:R=>lin(holdTime(R,f=>f.hip>=165),.8,.1),val:R=>`${holdTime(R,f=>f.hip>=165).toFixed(1)} s at the top`,cue:'Pause and squeeze at the top',
+    fix:'Bouncing off the top skips the strongest contraction.',drill:'1 s pause on every rep; drop the load if you can’t hold it.'},
+   {id:'range',label:'Full range',w:15,score:R=>lin(Math.min(mn(R.F.slice(0,5),'hip'),mn(R.F.slice(-6),'hip')),110,140),val:R=>`hips lower to ${r0(Math.min(mn(R.F.slice(0,5),'hip'),mn(R.F.slice(-6),'hip')))}°`,cue:'Lower the hips further',
+    fix:'Lower until the hips are just off the floor between reps.',drill:'Tap the plates to the floor each rep.'},
+   W(tempo(1,.3),10)]},
+
+ // ───────────── Strength ─────────────
+ row:{figure:{lines:[[[64,40],[36,48],[46,68],[42,88],[54,88]],[[64,40],[62,56],[62,70]],[[50,72],[76,72]]],head:[72,35],floor:90,thin:[2]},
+  name:'Bent-over row',view:'Side-on, phone at hip height',signal:f=>f.elbow,enter:25,minRange:45,ecc:'up',show:f=>`Elbow ${r0(f.elbow)}° · Torso ${r0(f.lean)}°`,
+  criteria:[
+   {id:'still',label:'Torso stays still',w:25,score:R=>lin(mx(R.F,'lean')-mn(R.F,'lean'),5,18),val:R=>`torso moved ${r0(mx(R.F,'lean')-mn(R.F,'lean'))}° during the rep`,cue:'Lock the torso, no heaving',
+    fix:'If the chest swings up as you pull, the lower back and momentum are doing the work instead of the lats and mid-back.',drill:'Chest-supported rows (incline bench) to feel a strict pull; then drop the barbell load 10–15%.'},
+   {id:'hinge',label:'Hinged far enough',w:15,score:R=>lin(R.F[0].lean,45,20),val:R=>`torso ${r0(R.F[0].lean)}° from vertical (aim 45°+)`,cue:'Hinge further over',
+    fix:'Too upright and it becomes a shrug. Aim for the torso at least 45° from vertical; closer to parallel trains more back.',drill:'RDL to the start position, hold it, then row.'},
+   {id:'pull',label:'Pull all the way in',w:25,score:R=>lin(mn(R.F,'elbow'),80,110),val:R=>`elbows close to ${r0(mn(R.F,'elbow'))}°`,cue:'Pull to your belly button',
+    fix:'Bring the bar or bells to the lower ribs / belly button with the elbows driving back past the torso.',drill:'1 s squeeze with the shoulder blades together at the top of every rep.'},
+   {id:'stretch',label:'Full stretch at the bottom',w:15,score:R=>lin(Math.min(mx(R.F.slice(0,6),'elbow'),mx(R.F.slice(-6),'elbow')),160,135),val:R=>`arms open to ${r0(Math.min(mx(R.F.slice(0,6),'elbow'),mx(R.F.slice(-6),'elbow')))}°`,cue:'Straighten the arms fully',
+    fix:'Let the arms go straight and the shoulder blades spread at the bottom of each rep.',drill:'Dead-stop (Pendlay) rows from the floor.'},
+   {id:'knees',label:'Legs stay still',w:10,score:R=>lin(mx(R.F,'knee')-mn(R.F,'knee'),8,20),val:R=>`knees moved ${r0(mx(R.F,'knee')-mn(R.F,'knee'))}°`,cue:'No leg drive',
+    fix:'Knees bouncing means you’re using leg drive to start the bar.',drill:'Soft fixed knees; lighter load.'},
+   W(tempo(1,.3),10)]},
+
+ kbswing:{figure:{lines:[[[48,30],[48,56],[48,73],[48,90],[58,90]],[[48,30],[66,35],[82,38]],[[82,38],[86,46],[78,46],[82,38]]],head:[50,20],floor:92},
+  name:'Kettlebell swing',view:'Side-on, whole body and bell in shot',signal:f=>f.hip,enter:25,minRange:40,ecc:'down',show:f=>`Hip ${r0(f.hip)}° · Knee ${r0(f.knee)}°`,
+  criteria:[
+   {id:'hinge',label:'Hinge, not squat',w:20,score:R=>lin(R.bf.knee,130,100),val:R=>`knees ${r0(R.bf.knee)}° at the bottom`,cue:'Hips back, not down',
+    fix:'A swing is a hinge: hips go back, shins stay near vertical, knees only soft. Squatting the swing turns it into a front-raise.',drill:'Wall hinges, then kettlebell deadlifts and hike-passes before swinging.'},
+   {id:'snap',label:'Hip snap to lockout',w:25,score:R=>lin(mx(R.after,'hip'),172,155),val:R=>`hips reach ${r0(mx(R.after,'hip'))}° at the top`,cue:'Snap the hips, squeeze glutes',
+    fix:'Every swing finishes in a vertical plank: hips fully open, glutes and quads tight.',drill:'Standing plank holds (squeeze everything for 10 s), then sets of 5 hard swings with a full pause.'},
+   {id:'lean',label:'No leaning back',w:15,score:R=>lin(-mn(R.after,'lean'),5,15),val:R=>`${r0(Math.max(0,-mn(R.after,'lean')))}° lean back at the top`,cue:'Stand tall, don’t lean back',
+    fix:'Leaning back at the top over-extends the lower back. Finish stacked: shoulders over hips over ankles.',drill:'Film side-on and stop each rep as a "standing plank".'},
+   {id:'height',label:'Bell floats to chest height',w:15,score:R=>lin(mx(R.after,'shFlex'),80,50),val:R=>`arms reach ${r0(mx(R.after,'shFlex'))}° (90° = chest height)`,cue:'Drive harder with the hips',
+    fix:'In a Russian swing the hip drive alone should float the bell to about chest height.',drill:'Heavier bell for fewer reps, focusing on a violent hip snap.'},
+   {id:'hike',label:'Hike it back between the legs',w:15,score:R=>lin(R.bf.wrFoot,-.05,.25),val:R=>R.bf.wrFoot<=0?'bell went back between the legs':'bell stayed in front of the feet',cue:'Hike the bell back',
+    fix:'Let the bell travel back high between the thighs ("attack the zip") so the hips load before each snap.',drill:'Hike-passes to a partner or dead-stop swings from the floor.'},
+   {id:'arms',label:'Arms stay long',w:10,score:R=>lin(mn(R.F,'elbow'),150,120),val:R=>`elbows bend to ${r0(mn(R.F,'elbow'))}°`,cue:'Arms are ropes',
+    fix:'Don’t lift the bell with the arms or shoulders; they just connect you to the bell.',drill:'Towel swings (grip a towel looped through the handle).'}]},
+
+ bench:{figure:{lines:[[[28,56],[58,56],[74,58],[76,80],[84,80]],[[28,56],[30,40],[30,26]],[[18,26],[42,26]],[[18,62],[66,62]],[[24,62],[24,80]],[[60,62],[60,80]]],head:[18,53],floor:80,thin:[2,3,4,5]},
+  name:'Bench press',view:'Side-on at bench height, whole body in shot',signal:f=>f.elbow,enter:20,minRange:40,ecc:'down',show:f=>`Elbow ${r0(f.elbow)}° · Forearm ${r0(f.foreV)}°`,
+  criteria:[
+   {id:'depth',label:'Touch the chest',w:25,score:R=>lin(mn(R.F,'elbow'),90,120),val:R=>`elbows ${r0(mn(R.F,'elbow'))}° at the bottom`,cue:'Touch your chest',
+    fix:'Bring the bar to the lower chest / sternum on every rep, under control.',drill:'1 s paused bench (competition-style) at 70–75%.'},
+   {id:'forearm',label:'Forearms vertical at the bottom',w:20,score:R=>lin(R.bf.foreV,15,35),val:R=>`forearms ${r0(R.bf.foreV)}° off vertical`,cue:'Stack wrists over elbows',
+    fix:'At the bottom the wrists should sit directly over the elbows. If not, the grip is too wide or narrow, or the bar is touching too high/low.',drill:'Adjust grip a finger-width at a time while filming side-on.'},
+   {id:'top',label:'Finish over the shoulders',w:15,score:R=>lin(Math.abs(R.after[iMax(R.after,'elbow')].wrSh),.3,.7),val:R=>`bar ${Math.abs(R.after[iMax(R.after,'elbow')].wrSh)<.3?'over':'away from'} the shoulders at lockout`,cue:'Press back over your shoulders',
+    fix:'The bar should travel slightly back from the chest to finish above the shoulder joint.',drill:'Cue "push yourself away from the bar"; light tempo sets.'},
+   {id:'lockout',label:'Full lockout',w:15,score:R=>lin(mx(R.after,'elbow'),165,145),val:R=>`elbows ${r0(mx(R.after,'elbow'))}° at the top`,cue:'Lock it out',
+    fix:'Finish every rep with straight arms.',drill:'Board or pin press lockouts.'},
+   {id:'glutes',label:'Glutes stay on the bench',w:15,score:R=>lin(mx(R.F,'hipY')-mn(R.F,'hipY'),.05,.15),val:R=>(mx(R.F,'hipY')-mn(R.F,'hipY'))>.08?'hips lifted off the bench':'hips stayed down',cue:'Keep glutes on the bench',
+    fix:'Drive through the legs but keep the glutes in contact with the bench.',drill:'Set feet a little further back and practise leg drive with an empty bar.'},
+   W(tempo(1,.3),10)]},
+
+ // ───────────── Conditioning ─────────────
+ burpee:{figure:{lines:[[[48,32],[48,56],[46,72],[48,86]],[[48,32],[42,18],[40,6]],[[48,32],[56,18],[58,6]]],head:[49,23],floor:94},
+  name:'Burpee',view:'Side-on, room to jump in shot',tail:800,signal:f=>90-Math.abs(f.lean),enter:30,minRange:60,ecc:'down',show:f=>`Torso ${r0(Math.abs(f.lean))}°`,
+  criteria:[
+   {id:'plank',label:'Straight plank',w:25,score:R=>{const G=plankFrames(R);return lin(Math.max(mx(G,'sag'),-mn(G,'sag')),.08,.22)},val:R=>{const G=plankFrames(R);return mx(G,'sag')>=-mn(G,'sag')?`hips sagged ${r0(mx(G,'sag')*100)}% of torso`:`hips piked ${r0(-mn(G,'sag')*100)}% of torso`},cue:'Hold a straight plank',
+    fix:'Land the kick-back in a solid plank, not with hips sagging or piked.',drill:'Plank holds and slow squat-thrusts before adding pace.'},
+   {id:'kick',label:'Legs kicked all the way back',w:15,score:R=>lin(mx(plankFrames(R),'knee'),160,130),val:R=>`knees ${r0(mx(plankFrames(R),'knee'))}° in the plank`,cue:'Kick the feet right back',
+    fix:'Feet go all the way back so the legs are straight in the plank.',drill:'Squat-thrusts with a 1 s plank hold.'},
+   {id:'stand',label:'Stand up fully',w:15,score:R=>lin(mx(R.after,'hip'),165,145),val:R=>`hips reach ${r0(mx(R.after,'hip'))}°`,cue:'Open the hips at the top',
+    fix:'Come all the way up before jumping — hips and knees straight.',drill:'Step-up burpees to practise the stand.'},
+   {id:'jump',label:'Jump',w:20,score:R=>lin(jumpH(R),.15,.03),val:R=>Number.isFinite(jumpH(R))?`hips rose ${r0(jumpH(R)*100)}% of torso length`:'jump not measured',cue:'Jump and clap overhead',
+    fix:'A small jump at the top completes the rep.',drill:'Pogo jumps 3 × 10 to make the jump automatic.'},
+   {id:'arms',label:'Hands overhead',w:10,score:R=>lin(mx(R.after,'shFlex'),150,100),val:R=>`arms reach ${r0(mx(R.after,'shFlex'))}°`,cue:'Clap above your head',
+    fix:'Reach the hands overhead on the jump.',drill:'—'},
+   {id:'pace',label:'Pace',w:15,score:R=>lin(durS(R),4,8),val:R=>`${durS(R).toFixed(1)} s per rep`,cue:'Keep the pace up',
+    fix:'Under ~4 s per rep keeps it a conditioning drill. If form breaks at pace, slow down first.',drill:'EMOM: 8–12 burpees each minute for 6–10 minutes.'}]},
+
+ c2fburpee:{figure:{lines:[[[70,74],[42,76],[26,77],[10,78]],[[70,74],[78,68],[80,78]]],head:[80,71],floor:80},
+  name:'Chest-to-floor burpee',view:'Side-on, phone at floor level',tail:800,signal:f=>90-Math.abs(f.lean),enter:30,minRange:60,ecc:'down',show:f=>`Torso ${r0(Math.abs(f.lean))}°`,
+  criteria:[
+   {id:'chest',label:'Chest touches the floor',w:30,score:R=>lin(mn(plankFrames(R),'shWr'),.5,1.2),val:R=>mn(plankFrames(R),'shWr')<=.5?'chest reached the floor':`shoulders stayed ${r0(mn(plankFrames(R),'shWr')*100)}% of upper arm above the hands`,cue:'Chest all the way down',
+    fix:'Chest and thighs make contact with the floor on every rep — a common no-rep in competition.',drill:'Drop to the floor deliberately, then push up; speed comes later.'},
+   {id:'extend',label:'Full hip and knee extension',w:20,score:R=>lin(Math.min(mx(R.after,'hip'),mx(R.after,'knee')),165,145),val:R=>`hips ${r0(mx(R.after,'hip'))}°, knees ${r0(mx(R.after,'knee'))}° at the top`,cue:'Stand tall at the top',
+    fix:'Stand all the way up — hips and knees fully open — before you jump.',drill:'Pause 1 s standing on the first few reps.'},
+   {id:'jump',label:'Feet leave the floor',w:15,score:R=>lin(jumpH(R),.12,.02),val:R=>Number.isFinite(jumpH(R))?`hips rose ${r0(jumpH(R)*100)}% of torso length`:'jump not measured',cue:'Small jump at the top',
+    fix:'A small jump is required; it doesn’t need to be high.',drill:'Pogo jumps 3 × 10.'},
+   {id:'clap',label:'Clap overhead',w:15,score:R=>lin(mx(R.after,'shFlex'),155,110),val:R=>`arms reach ${r0(mx(R.after,'shFlex'))}°`,cue:'Clap above your head',
+    fix:'Hands meet above the head on the jump.',drill:'—'},
+   {id:'pace',label:'Pace',w:20,score:R=>lin(durS(R),4.5,9),val:R=>`${durS(R).toFixed(1)} s per rep`,cue:'Faster pop-up',
+    fix:'The pop-up is where time goes: push up and jump the feet in, rather than stepping.',drill:'Burpee EMOMs; pop-up practice from lying.'}]},
+
+ rowerg:{figure:{lines:[[[32,44],[40,70],[60,66],[80,62],[84,54]],[[32,44],[28,58],[44,60]],[[8,74],[92,74]],[[82,46],[88,68]]],head:[30,34],floor:92,thin:[2,3]},
+  name:'Row erg',view:'Side-on to the rower, whole body in shot',tail:200,signal:f=>f.knee,enter:30,minRange:60,ecc:'down',show:f=>`Knee ${r0(f.knee)}° · Body ${r0(f.lean)}°`,
+  criteria:[
+   {id:'catch',label:'Full compression at the catch',w:15,score:R=>lin(R.bf.knee,65,95),val:R=>`knees ${r0(R.bf.knee)}° at the catch`,cue:'Come further up the slide',
+    fix:'Slide all the way forward until the shins are vertical — a short catch throws away length on every stroke.',drill:'Pause at the catch for 2 s every 5th stroke at light pressure.'},
+   {id:'shins',label:'Shins vertical at the catch',w:10,score:R=>lin(Math.abs(R.bf.shin),10,30),val:R=>`shins ${r0(Math.abs(R.bf.shin))}° off vertical`,cue:R=>R.bf.shin>0?'Don’t over-compress':'Shins to vertical',
+    fix:'Shins vertical is the strongest catch; past vertical lifts the heels and jams the hips.',drill:'Set the foot stretcher so the strap crosses the widest part of the foot.'},
+   {id:'body',label:'Body rocked over at the catch',w:15,score:R=>lin(R.bf.lean,20,0)*lin(R.bf.lean,40,55),val:R=>`body ${r0(R.bf.lean)}° forward (aim 20–35°, "1 o’clock")`,cue:'Rock over from the hips',
+    fix:'Hinge forward from the hips during recovery so you arrive at the catch at about "1 o’clock".',drill:'Arms-and-body only rowing (legs straight) for 20 strokes.'},
+   {id:'finish',label:'Slight layback at the finish',w:15,score:R=>{const x=-mn(R.after,'lean');return lin(x,10,0)*lin(x,30,45)},val:R=>`${r0(Math.max(0,-mn(R.after,'lean')))}° behind vertical (aim 10–30°, "11 o’clock")`,cue:'Lean back to 11 o’clock',
+    fix:'Finish leaning back slightly, core braced — not upright, not lying back.',drill:'Pick drill: arms only → arms + body → full slide.'},
+   {id:'sequence',label:'Legs first, then body',w:15,score:R=>{const j=R.after.find(f=>f.knee>=R.bf.knee+40);return j?lin(R.bf.lean-j.lean,10,25):1},val:R=>{const j=R.after.find(f=>f.knee>=R.bf.knee+40);return j?`body opened ${r0(R.bf.lean-j.lean)}° in the first part of the drive`:'—'},cue:'Legs, then swing',
+    fix:'Push with the legs first while the body angle stays fixed; swing the back open as the legs finish.',drill:'Legs-only strokes, then legs + body.'},
+   {id:'arms',label:'Arms straight until the legs are down',w:10,score:R=>{const j=R.after.find(f=>f.knee>=R.bf.knee+40);return j?lin(j.elbow,160,130):1},val:R=>{const j=R.after.find(f=>f.knee>=R.bf.knee+40);return j?`elbows ${r0(j.elbow)}° mid-drive`:'—'},cue:'Hang off the handle',
+    fix:'Bending the arms early wastes the legs. Arms are hooks until the handle passes the knees.',drill:'Hang off the handle: straight-arm legs-only drive.'},
+   {id:'draw',label:'Handle to the lower ribs',w:10,score:R=>lin(mn(R.after,'elbow'),95,130),val:R=>`elbows close to ${r0(mn(R.after,'elbow'))}°`,cue:'Draw to the ribs',
+    fix:'Finish with the handle at the lower ribs, elbows past the body.',drill:'Arms-only drill.'},
+   {id:'ratio',label:'Ratio: quick drive, slow recovery',w:10,score:R=>{const d=(R.T[R.b+iMax(R.after,'knee')]-R.T[R.b])/1000||.01;return lin(R.ecc/d,1.6,.8)},val:R=>{const d=(R.T[R.b+iMax(R.after,'knee')]-R.T[R.b])/1000||.01;return `recovery ${(R.ecc/d).toFixed(1)}× the drive (aim 2×)`},cue:'Slow down the slide',
+    fix:'Rushing the recovery cuts your rest and your length. Aim for the recovery to take about twice as long as the drive.',drill:'Rate-capped pieces: 20 spm at a strong pace.'}]},
+
+ skierg:{figure:{lines:[[[58,40],[36,50],[46,70],[42,90],[54,90]],[[58,40],[60,56],[56,70]],[[82,2],[82,92]],[[82,10],[56,70]]],head:[66,34],floor:92,thin:[2,3]},
+  name:'Ski erg',view:'Side-on to the ski erg, whole body in shot',signal:f=>f.hip,enter:25,minRange:40,ecc:'down',show:f=>`Hip ${r0(f.hip)}° · Arm ${r0(f.shFlex)}°`,
+  criteria:[
+   {id:'reach',label:'Reach tall at the top',w:15,score:R=>lin(Math.max(mx(R.F.slice(0,8),'shFlex'),mx(R.F.slice(-8),'shFlex')),150,120),val:R=>`arms reach ${r0(Math.max(mx(R.F.slice(0,8),'shFlex'),mx(R.F.slice(-8),'shFlex')))}° overhead`,cue:'Reach up tall',
+    fix:'Start each pull long and tall, hands high, slightly up on the toes.',drill:'Pause tall for 1 s at the top every few strokes.'},
+   {id:'hinge',label:'Drive from the hips',w:20,score:R=>lin(mn(R.F,'hip'),110,140),val:R=>`hips close to ${r0(mn(R.F,'hip'))}°`,cue:'Hinge and crunch',
+    fix:'Power comes from snapping the hips into a hinge and crunching the abs, not just pulling with the arms.',drill:'Body-weight hinge strokes at a low rate.'},
+   {id:'knees',label:'Soft knees, not a squat',w:15,score:R=>Math.min(lin(R.bf.knee,150,170),lin(R.bf.knee,120,100)),val:R=>`knees ${r0(R.bf.knee)}° at the bottom`,cue:R=>R.bf.knee>150?'Soften the knees':'Less squat, more hinge',
+    fix:'A small knee bend lets the hips load; dropping into a squat wastes energy.',drill:'Film side-on; aim knees around 130–150°.'},
+   {id:'follow',label:'Follow through to the thighs',w:15,score:R=>lin(R.bf.shFlex,40,80),val:R=>`arms finish ${r0(R.bf.shFlex)}° from the torso`,cue:'Finish past the hips',
+    fix:'Pull the handles all the way down past the hips each stroke.',drill:'Arms-only strokes finishing by the thighs.'},
+   {id:'elbow',label:'Fixed, slightly bent elbows',w:10,score:R=>lin(mn(R.F,'elbow'),100,70),val:R=>`elbows bend to ${r0(mn(R.F,'elbow'))}°`,cue:'Lock the elbow angle',
+    fix:'Elbows hold a fixed soft bend; a big tricep push-down turns it into an arm exercise.',drill:'Straight-arm pulldowns to feel lats driving.'},
+   {id:'stand',label:'Return to full extension',w:15,score:R=>lin(mx(R.after,'hip'),165,145),val:R=>`hips open to ${r0(mx(R.after,'hip'))}°`,cue:'Stand all the way up',
+    fix:'Get back to fully upright between strokes so the next pull has full range.',drill:'—'},
+   {id:'ratio',label:'Rhythm',w:10,score:R=>{const d=R.ecc||.01,rec=(R.T[R.T.length-1]-R.T[R.b])/1000;return lin(rec/d,1.3,.7)},val:R=>{const d=R.ecc||.01,rec=(R.T[R.T.length-1]-R.T[R.b])/1000;return `recovery ${(rec/d).toFixed(1)}× the pull`},cue:'Quick pull, controlled return',
+    fix:'Fast, powerful pull down and a smoother rise back up.',drill:'Rate-capped intervals.'}]},
+};
+})();

@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111418">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Form Coach</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: gym-floor coach — direct, confident, no fluff
+   IDEA: a training log card + a coach's whiteboard stick figures
+   PICTURE: the live camera with your skeleton drawn on it; stick-figure lift cards on home
+   COLOUR and TYPE: white / rubber-floor charcoal, bumper-plate red accent; Barlow Condensed + Inter
+   LAYOUT: one column on phones, cards in a grid above 600px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111418);--ink:light-dark(#121417,#eef0f2);--mut:light-dark(#5b636d,#9aa3ad);--card:light-dark(#f3f4f6,#1b2026);--line:light-dark(#dfe2e6,#2a3038);--red:#d61f3a;--ok:#1f9d55;--amb:#d98a00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,.big{font-family:"Barlow Condensed",Impact,sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(40px,9vw,56px);letter-spacing:.5px}h2{font-size:28px;margin-bottom:12px}h3{font-size:22px}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px);padding-left:max(5vw,16px,env(safe-area-inset-left));padding-right:max(5vw,16px,env(safe-area-inset-right))}
+.wrap{max-width:1040px;margin:0 auto}
+.top{background:var(--red);color:#fff;padding-top:max(24px,env(safe-area-inset-top))}
+.top p{margin:10px 0 0;max-width:60ch;font-size:17px;opacity:.95}
+.mut{color:var(--mut)}.small{font-size:14px}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;flex-wrap:wrap}
+.seg button{border:0;background:none;color:var(--ink);font:600 15px Inter,sans-serif;padding:10px 14px;border-radius:9px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.row{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+.lbl{font-size:14px;color:var(--mut);display:block;margin-bottom:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:12px;margin-top:16px}
+.ex{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 12px 14px;text-align:left;color:var(--ink);cursor:pointer;font:inherit;display:flex;flex-direction:column;gap:4px}
+.ex:active{transform:scale(.98)}.ex svg{width:100%;height:auto;aspect-ratio:1;display:block}
+.ex b{font:700 22px "Barlow Condensed",sans-serif}.ex span{font-size:13px;color:var(--mut);line-height:1.35}
+button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:16px}
+.steps{margin:0;padding-left:20px}.steps li{margin:6px 0}
+.btn{border:0;border-radius:12px;font:600 16px Inter,sans-serif;padding:12px 18px;min-height:48px;cursor:pointer;background:var(--ink);color:var(--bg)}
+.btn.red{background:var(--red);color:#fff}.btn.ghost{background:transparent;color:inherit;border:1px solid currentColor}
+.err{background:#fde8eb;color:#7a0f1f;border-radius:12px;padding:12px 14px;margin-top:12px}
+/* live */
+#live{position:fixed;inset:0;background:#0b0d10;color:#fff;display:flex;flex-direction:column;z-index:5}
+.stage{position:relative;flex:1;overflow:hidden}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.mirror video,.mirror canvas{transform:scaleX(-1)}
+.hud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:max(10px,env(safe-area-inset-top)) 12px 30px;background:linear-gradient(#000b,#0000)}
+.hud .big{font-size:44px}.hud .k{font-size:12px;opacity:.75;text-transform:none}
+.x{width:44px;height:44px;border-radius:50%;border:0;background:#fff2;color:#fff;font-size:22px;cursor:pointer}
+.msg{position:absolute;left:12px;right:12px;bottom:12px;background:#000c;border-radius:14px;padding:12px 14px;font-weight:600;font-size:17px;text-align:center}
+.msg.good{background:#1f9d55e6}.msg.bad{background:#d61f3ae6}
+.bar{display:flex;gap:10px;padding:12px 12px max(12px,env(safe-area-inset-bottom));background:#0b0d10}
+.bar .btn{flex:1}.bar .ghost{flex:0 0 auto;color:#fff}
+/* results */
+.score{display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px;align-items:center}
+.ring{width:150px;height:150px}
+.crit{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.crit .meter{grid-column:1/-1;height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.crit .meter i{display:block;height:100%;border-radius:6px}
+.crit .pts{font:700 20px "Barlow Condensed",sans-serif;white-space:nowrap}
+.fix{border-left:4px solid var(--red);padding:10px 0 10px 14px;margin:14px 0}
+.fix h3{margin-bottom:4px}.fix p{margin:6px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{border-radius:10px;padding:6px 10px;font:700 18px "Barlow Condensed",sans-serif;color:#fff}
+[hidden]{display:none!important}
+@media(max-width:600px){.score{grid-template-columns:110px minmax(0,1fr)}.ring{width:110px;height:110px}}
+@media(prefers-reduced-motion:no-preference){.ring circle.v{transition:stroke-dashoffset 1s ease}}
+</style>
+</head>
+<body>
+
+<main id="home">
+  <header class="band top"><div class="wrap">
+    <h1>FORM COACH</h1>
+    <p>Prop your phone up side-on, do your set, and get every rep scored out of 100 — judged against your own limb and torso lengths, with the fixes that will raise it.</p>
+  </div></header>
+
+  <section class="band"><div class="wrap">
+    <div class="row">
+      <div><span class="lbl">Source</span><div class="seg" id="srcSeg"><button data-v="live">Live camera</button><button data-v="file">Upload a video</button></div></div>
+      <div><span class="lbl">Camera</span><div class="seg" id="camSeg"><button data-v="user">Front</button><button data-v="environment">Back</button></div></div>
+      <div><span class="lbl">Tracking</span><div class="seg" id="accSeg"><button data-v="fast">Fast</button><button data-v="accurate">Accurate</button></div></div>
+      <div><span class="lbl">Spoken cues</span><div class="seg" id="voiceSeg"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+    </div>
+    <h2 style="margin-top:28px">Pick a lift</h2>
+    <div class="grid" id="grid"></div>
+    <div id="err" class="err" hidden></div>
+    <input type="file" id="file" accept="video/*" hidden>
+
+    <div class="panel" id="prop"></div>
+
+    <div class="panel">
+      <h3>How to film</h3>
+      <ol class="steps">
+        <li>Phone side-on to you, about hip height, 2–3 m away. Whole body in shot, head to feet.</li>
+        <li>Stand still in your start position for a second — it measures your torso, thigh, shin and arm lengths.</li>
+        <li>Do your reps. Each one is scored as you finish it; tap <b>Finish set</b> for the full breakdown.</li>
+      </ol>
+      <p class="small mut">Scores come from a 2D camera estimate of 33 body points — great for depth, angles, bar path and tempo, but it can't see spinal rounding or knee cave from the side. Use it alongside a coach's eye, not instead of it.</p>
+    </div>
+  </div></section>
+</main>
+
+<section id="live" hidden>
+  <div class="stage" id="stage">
+    <video id="video" playsinline muted></video>
+    <canvas id="cv"></canvas>
+    <div class="hud">
+      <button class="x" id="quit" aria-label="Back">✕</button>
+      <div style="text-align:center"><div class="big" id="hudEx">Squat</div><div class="k" id="hudAng">&nbsp;</div></div>
+      <div style="display:flex;gap:14px;text-align:center">
+        <div><div class="big" id="hudReps">0</div><div class="k">reps</div></div>
+        <div><div class="big" id="hudScore">–</div><div class="k">last</div></div>
+      </div>
+    </div>
+    <div class="msg" id="msg">Loading…</div>
+  </div>
+  <div class="bar">
+    <button class="btn ghost" id="flip" aria-label="Switch camera">⟲ Camera</button>
+    <button class="btn red" id="finish">Finish set</button>
+  </div>
+</section>
+
+<main id="results" hidden>
+  <section class="band"><div class="wrap">
+    <div class="score">
+      <svg class="ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="12"/><circle class="v" id="ringV" cx="60" cy="60" r="52" fill="none" stroke="var(--red)" stroke-width="12" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7" transform="rotate(-90 60 60)"/><text id="ringT" x="60" y="70" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="40" fill="currentColor">0</text></svg>
+      <div><h1 id="resGrade" style="font-size:clamp(34px,7vw,48px)">Solid</h1><p class="mut" id="resSub" style="margin:6px 0 0"></p></div>
+    </div>
+    <h2 style="margin-top:28px">What to fix first</h2>
+    <div id="fixes"></div>
+    <h2 style="margin-top:28px">Score breakdown</h2>
+    <div id="crits"></div>
+    <h2 style="margin-top:28px">Every rep</h2>
+    <div class="chips" id="chips"></div>
+    <div class="row" style="margin-top:24px">
+      <button class="btn red" id="again">Go again</button>
+      <button class="btn ghost" id="copy">Copy summary</button>
+      <button class="btn ghost" id="home2">All lifts</button>
+    </div>
+  </div></section>
+</main>
+
+<script src="exercises.js"></script>
+<script type="module">
+{
+//#LOGIC-START
+const D=180/Math.PI, clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const lin=(x,good,bad)=>clamp((x-bad)/(good-bad),0,1);
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const mx=(F,k)=>Math.max(...F.map(f=>f[k])), mn=(F,k)=>Math.min(...F.map(f=>f[k]));
+const med=a=>{const s=a.filter(Number.isFinite).sort((x,y)=>x-y);return s.length?s[s.length>>1]:NaN};
+const fin=(v,d)=>Number.isFinite(v)?v:d;
+function ang(a,b,c){const ux=a.x-b.x,uy=a.y-b.y,vx=c.x-b.x,vy=c.y-b.y;const d=Math.hypot(ux,uy)*Math.hypot(vx,vy)||1;return Math.acos(clamp((ux*vx+uy*vy)/d,-1,1))*D}
+const SIDE={l:{ear:7,sh:11,el:13,wr:15,hip:23,kn:25,an:27,he:29,to:31},r:{ear:8,sh:12,el:14,wr:16,hip:24,kn:26,an:28,he:30,to:32}};
+const KEY=['sh','hip','kn','an','el'];
+
+function features(P){
+  const vs=s=>KEY.reduce((a,k)=>a+fin(P[SIDE[s][k]].v,1),0);
+  const s=vs('l')>=vs('r')?'l':'r', o=s==='l'?'r':'l';
+  const J=k=>P[SIDE[s][k]], K=k=>P[SIDE[o][k]];
+  const sh=J('sh'),hp=J('hip'),kn=J('kn'),an=J('an');
+  const face=Math.sign(J('to').x-J('he').x)||1;
+  const torso=dist(sh,hp)||1,femur=dist(hp,kn)||1,tibia=dist(kn,an)||1,upper=dist(sh,J('el'))||1,fore=dist(J('el'),J('wr'));
+  const mid={x:(an.x+J('to').x)/2,y:(an.y+J('to').y)/2},leg=femur+tibia;
+  const dx=an.x-sh.x,lineY=Math.abs(dx)>1e-6?sh.y+(an.y-sh.y)*(hp.x-sh.x)/dx:hp.y;
+  return{side:s,face,vis:vs(s)/KEY.length,
+    knee:ang(hp,kn,an),kneeB:ang(K('hip'),K('kn'),K('an')),hip:ang(sh,hp,kn),
+    elbow:ang(sh,J('el'),J('wr')),shFlex:ang(hp,sh,J('el')),
+    lean:Math.atan2(face*(sh.x-hp.x),hp.y-sh.y)*D,
+    thigh:Math.asin(clamp((kn.y-hp.y)/femur,-1,1))*D,
+    shFoot:face*(sh.x-mid.x)/leg,wrFoot:face*(J('wr').x-mid.x)/leg,
+    heel:(J('to').y-J('he').y)/tibia,heelB:(K('to').y-K('he').y)/(dist(K('kn'),K('an'))||1),
+    sag:(hp.y-lineY)/torso,hipY:hp.y/torso,shWr:(J('wr').y-sh.y)/upper,foreV:Math.atan2(Math.abs(J('wr').x-J('el').x),Math.abs(J('wr').y-J('el').y))*D,shin:Math.atan2(face*(kn.x-an.x),an.y-kn.y)*D,wrSh:face*(J('wr').x-sh.x)/upper,neck:ang(J('ear'),sh,hp),
+    seg:{torso,femur,tibia,arm:upper+fore}};
+}
+
+class Cal{
+  constructor(){this.b={torso:[],femur:[],tibia:[],arm:[],heel:[],heelB:[],neck:[],shFlex:[],hipY:[]};this.n=0}
+  add(f){for(const k of['torso','femur','tibia','arm'])this.b[k].push(f.seg[k]);for(const k of['heel','heelB','neck','shFlex','hipY'])this.b[k].push(f[k]);for(const k in this.b)if(this.b[k].length>90)this.b[k].shift();this.n++}
+  get(k){return med(this.b[k])}
+  ratios(){const t=this.get('torso');return{femur:this.get('femur')/t,tibia:this.get('tibia')/t,arm:this.get('arm')/t}}
+}
+const TYPICAL={femur:.85,tibia:.8,arm:1.12};
+function squatAllow(r){const raw=Math.asin(clamp(r.femur-r.tibia*.5,-1,1))*D;return Math.round(clamp(raw+18,25,62))}
+function lungeAllow(r){return Math.round(clamp(15+(r.femur-TYPICAL.femur)*40,8,28))}
+
+class Reps{
+  constructor(ex){this.ex=ex;this.reset()}
+  reset(s){this.state='top';this.top=s??null;this.pre=[];this.frames=[];this.min=1e9;this.endAt=0}
+  push(t,f){
+    const s=this.ex.signal(f),fr={t,f,s};
+    if(this.state==='top'){
+      this.top=this.top==null?s:Math.max(s,this.top-.15);
+      this.pre.push(fr);if(this.pre.length>20)this.pre.shift();
+      if(s<this.top-this.ex.enter){this.state='move';this.start=this.top;this.frames=[...this.pre];this.min=s}
+      return null}
+    this.frames.push(fr);this.min=Math.min(this.min,s);
+    if(t-this.frames[0].t>15000){this.reset(s);return null}
+    const range=this.start-this.min;
+    if(this.state==='move'&&s>=this.start-Math.max(12,.2*range)){
+      if(range<this.ex.minRange){this.reset(s);return null}
+      this.state='tail';this.endAt=t+(this.ex.tail??350)}
+    if(this.state==='tail'&&t>=this.endAt){const out=this.frames;this.reset(s);return out}
+    return null}
+}
+
+function scoreRep(ex,frames,ctx){
+  let b=0;frames.forEach((x,i)=>{if(x.s<frames[b].s)b=i});
+  const st=frames[0].s;let i0=frames.findIndex(x=>x.s<st-8);if(i0<0)i0=0;
+  const ecc=(ex.ecc==='down'?frames[b].t-frames[i0].t:frames[frames.length-1].t-frames[b].t)/1000;
+  const F=frames.map(x=>x.f);
+  const R={F,T:frames.map(x=>x.t),b,ecc,bf:F[b],after:F.slice(b),ctx};
+  const parts=ex.criteria.map(c=>{const sc=clamp(fin(c.score(R),1),0,1);return{sc,pts:c.w*sc,val:c.val(R),cue:typeof c.cue==='function'?c.cue(R):c.cue}});
+  return{total:Math.round(parts.reduce((a,p)=>a+p.pts,0)),parts};
+}
+const EX=window.EXERCISES;
+//#LOGIC-END
+
+const figSvg=k=>{const fg=EX[k].figure||{lines:[],head:[50,20],floor:92},FIG={[k]:fg.lines},HEAD={[k]:fg.head};return `<svg viewBox="0 0 100 100" aria-hidden="true"><line x1="4" y1="${fg.floor??92}" x2="96" y2="${fg.floor??92}" stroke="var(--line)" stroke-width="2"/>${FIG[k].map((pl,i)=>`<polyline points="${pl.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${i===0?'var(--red)':'currentColor'}" stroke-width="${(fg.thin||[]).includes(i)?3:5}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}<circle cx="${HEAD[k][0]}" cy="${HEAD[k][1]}" r="6" fill="currentColor"/>${FIG[k].flat().map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.4" fill="var(--bg)" stroke="currentColor" stroke-width="1.5"/>`).join('')}</svg>`};
+
+const $=s=>document.querySelector(s);
+const store={get(k,d){try{const v=localStorage.getItem('fc.'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('fc.'+k,JSON.stringify(v))}catch{}}};
+const S=Object.assign({src:'live',cam:'user',acc:'accurate',voice:'on'},store.get('settings',{}));
+const VER='0.10.14',BASE=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}`;
+const MODELS={fast:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+  accurate:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'};
+const BONES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[29,31],[27,31],[28,30],[30,32],[28,32],[7,11],[8,12]];
+
+const video=$('#video'),cv=$('#cv'),g=cv.getContext('2d');
+let LM=null,run=false,stream=null,exKey='squat',ex=EX.squat,reps=[],det=null,cal=null,smooth=null,lastTs=0,mode='live',wake=null,lastRep=null;
+
+function segInit(id,key){const el=$(id);const paint=()=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[key]));
+  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.v;store.set('settings',S);paint()});paint()}
+segInit('#srcSeg','src');segInit('#camSeg','cam');segInit('#accSeg','acc');segInit('#voiceSeg','voice');
+
+$('#grid').innerHTML=Object.entries(EX).map(([k,e])=>`<button class="ex" data-k="${k}">${figSvg(k)}<b>${e.name}</b><span>${e.view}</span></button>`).join('');
+$('#grid').addEventListener('click',e=>{const b=e.target.closest('.ex');if(!b)return;pick(b.dataset.k)});
+
+function showErr(t){const el=$('#err');el.textContent=t;el.hidden=!t}
+function screen(id){for(const s of['home','live','results'])$('#'+s).hidden=s!==id;window.scrollTo(0,0)}
+function say(t){if(S.voice!=='on'||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.05;speechSynthesis.speak(u)}catch{}}
+function msg(t,cls=''){const m=$('#msg');m.textContent=t;m.className='msg '+cls}
+
+function renderProps(){
+  const r=store.get('ratios',null),el=$('#prop');
+  if(!r){el.innerHTML='<h3>Your proportions</h3><p class="mut" style="margin:6px 0 0">Measured automatically the first time you film a lift. Long thighs, a short torso or long arms change what good form looks like for you — the scoring adjusts once it knows.</p>';return}
+  const tag=(v,t,lo,hi)=>v>t*hi?'long':v<t*lo?'short':'average';
+  const notes=[];
+  const fl=tag(r.femur,TYPICAL.femur,.92,1.08);
+  if(fl==='long')notes.push(`Long thighs for your torso: you’ll lean further forward in a squat. Your squat lean limit is ${squatAllow(r)}° rather than ~45°. Heel-elevated, safety-bar or low-bar squats often feel better.`);
+  else if(fl==='short')notes.push(`Short thighs / long torso: you can squat very upright. Your lean limit is a stricter ${squatAllow(r)}°.`);
+  else notes.push(`Average thigh-to-torso ratio: squat lean limit ${squatAllow(r)}°.`);
+  const al=tag(r.arm,TYPICAL.arm,.93,1.07);
+  if(al==='long')notes.push('Long arms: hips can start higher in a deadlift, but push-ups and presses have further to travel.');
+  if(al==='short')notes.push('Short arms: expect a lower hip start in the deadlift and a more upright back angle; presses are a short trip.');
+  el.innerHTML=`<h3>Your proportions</h3><p style="margin:6px 0">Thigh ÷ torso <b>${r.femur.toFixed(2)}</b> · Shin ÷ torso <b>${r.tibia.toFixed(2)}</b> · Arm ÷ torso <b>${r.arm.toFixed(2)}</b></p><ul class="steps">${notes.map(n=>`<li>${n}</li>`).join('')}</ul><button class="btn ghost" id="recal" style="margin-top:8px">Re-measure next time</button>`;
+  $('#recal').onclick=()=>{store.set('ratios',null);renderProps()};
+}
+renderProps();
+
+async function loadModel(){
+  if(LM&&LM.acc===S.acc)return LM.obj;
+  msg(`Loading the ${S.acc==='fast'?'fast':'accurate'} pose model (first time ~10–30 MB)…`);
+  let V=null;
+  for(const u of[BASE+'/vision_bundle.mjs',BASE+'/+esm',BASE]){try{const m=await import(u);V=m.FilesetResolver?m:m.default;if(V&&V.FilesetResolver)break;V=null}catch(e){}}
+  if(!V)throw new Error('Could not load the pose-tracking library. Check your internet connection.');
+  const fs=await V.FilesetResolver.forVisionTasks(BASE+'/wasm');
+  const o=d=>({baseOptions:{modelAssetPath:MODELS[S.acc],delegate:d},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5,minTrackingConfidence:.5});
+  let obj;try{obj=await V.PoseLandmarker.createFromOptions(fs,o('GPU'))}catch(e){obj=await V.PoseLandmarker.createFromOptions(fs,o('CPU'))}
+  LM={acc:S.acc,obj};return obj;
+}
+
+function pick(k){
+  exKey=k;ex=EX[k];showErr('');
+  if(S.src==='file'){$('#file').value='';$('#file').click();return}
+  start('live');
+}
+$('#file').addEventListener('change',e=>{const f=e.target.files[0];if(f)start('file',f)});
+
+async function openCam(){
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:S.cam,width:{ideal:1280},height:{ideal:720}}});
+  video.srcObject=stream;video.removeAttribute('src');await video.play();
+  $('#stage').classList.toggle('mirror',S.cam==='user');
+}
+
+async function start(m,file){
+  mode=m;reps=[];lastRep=null;cal=new Cal();det=new Reps(ex);smooth=null;
+  $('#hudEx').textContent=ex.name;$('#hudReps').textContent='0';$('#hudScore').textContent='–';$('#flip').hidden=m!=='live';
+  screen('live');say('');
+  try{
+    if(m==='live'){
+      if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error('The live camera only works when this page is opened from an https:// web address. Use “Upload a video” instead, or host the page (see the setup notes).');
+      await openCam();
+    }else{
+      if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+      video.srcObject=null;video.src=URL.createObjectURL(file);$('#stage').classList.remove('mirror');
+      await new Promise((ok,no)=>{video.onloadeddata=ok;video.onerror=()=>no(new Error('That video could not be opened.'))});
+    }
+    await loadModel();
+    if(m==='file'){video.currentTime=0;video.playbackRate=.5;await video.play()}
+    try{wake=await navigator.wakeLock?.request('screen')}catch{}
+    msg(`${ex.view}. Hold your start position…`);
+    run=true;loop();
+  }catch(e){stop();screen('home');showErr(e.message||String(e))}
+}
+
+function loop(){if(!run)return;
+  if(mode==='file'&&video.requestVideoFrameCallback)video.requestVideoFrameCallback(tick);else requestAnimationFrame(tick)}
+function tick(){
+  if(!run)return;
+  try{
+    if(video.readyState>=2&&video.videoWidth){
+      if(cv.width!==video.videoWidth){cv.width=video.videoWidth;cv.height=video.videoHeight}
+      const ts=Math.max(lastTs+1,performance.now());lastTs=ts;
+      const res=LM.obj.detectForVideo(video,ts);
+      handle(res,mode==='file'?video.currentTime*1000:ts);
+    }
+  }catch(e){console.warn(e)}
+  loop();
+}
+video.addEventListener('ended',()=>{if(run&&mode==='file')finish()});
+
+function handle(res,t){
+  const L=res.landmarks&&res.landmarks[0];g.clearRect(0,0,cv.width,cv.height);
+  if(!L){smooth=null;if(!lastRep)msg('Step into the frame — whole body, side-on');return}
+  const Wd=cv.width,Ht=cv.height;
+  let P=L.map(p=>({x:p.x*Wd,y:p.y*Ht,v:fin(p.visibility,1)}));
+  if(smooth&&smooth.length===P.length)P=P.map((p,i)=>({x:smooth[i].x+.6*(p.x-smooth[i].x),y:smooth[i].y+.6*(p.y-smooth[i].y),v:p.v}));
+  smooth=P;
+  const f=features(P);draw(P,f);
+  $('#hudAng').textContent=ex.show(f);
+  if(f.vis<.5){msg('Turn side-on so your whole body is in shot');return}
+  if(det.state==='top')cal.add(f);
+  if(cal.n<15){msg('Hold still in your start position — measuring you…');return}
+  if(cal.n===15&&!reps.length){msg('Measured. Start your set!','good');say('Go')}
+  const done=det.push(t,f);
+  if(done)onRep(scoreRep(ex,done,ctxNow()));
+}
+function ratiosNow(){return cal&&cal.n>=15&&Number.isFinite(cal.ratios().femur)?cal.ratios():store.get('ratios',TYPICAL)}
+function ctxNow(){const r=ratiosNow();return{allow:squatAllow(r),allowL:lungeAllow(r),heel:fin(cal.get('heel'),0),heelB:fin(cal.get('heelB'),0),neck:fin(cal.get('neck'),170),shFlex:fin(cal.get('shFlex'),15),hipY:fin(cal.get('hipY'),NaN)}}
+
+function draw(P,f){
+  const lw=Math.max(3,cv.width/180),act=new Set(Object.values(SIDE[f.side]));
+  g.lineCap='round';
+  for(const[a,b]of BONES){if(P[a].v<.3||P[b].v<.3)continue;const on=act.has(a)&&act.has(b);
+    g.strokeStyle=on?'#ff3b55':'rgba(255,255,255,.55)';g.lineWidth=on?lw*1.6:lw;g.beginPath();g.moveTo(P[a].x,P[a].y);g.lineTo(P[b].x,P[b].y);g.stroke()}
+  for(const i of[0,...BONES.flat()]){if(P[i].v<.3)continue;g.fillStyle=act.has(i)?'#fff':'rgba(255,255,255,.7)';g.beginPath();g.arc(P[i].x,P[i].y,act.has(i)?lw*1.4:lw,0,7);g.fill()}
+}
+
+function onRep(r){
+  reps.push(r);lastRep=r;
+  $('#hudReps').textContent=reps.length;$('#hudScore').textContent=r.total;
+  let worst=null;ex.criteria.forEach((c,i)=>{const lost=c.w*(1-r.parts[i].sc);if(lost>=4&&(!worst||lost>worst.lost))worst={lost,cue:r.parts[i].cue}});
+  const cue=worst?worst.cue:'Great rep';
+  msg(`Rep ${reps.length}: ${r.total}/100 · ${cue}`,r.total>=85?'good':r.total<65?'bad':'');
+  say(`${r.total}. ${cue}`);
+}
+
+function stop(){run=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.pause();try{wake&&wake.release()}catch{}wake=null}
+function finish(){
+  if(cal&&cal.n>=30){const r=cal.ratios();if(Object.values(r).every(Number.isFinite))store.set('ratios',r)}
+  stop();results();renderProps();
+}
+$('#finish').onclick=finish;
+$('#quit').onclick=()=>{stop();screen('home')};
+$('#flip').onclick=async()=>{S.cam=S.cam==='user'?'environment':'user';store.set('settings',S);segInit('#camSeg','cam');try{await openCam();smooth=null}catch(e){msg(e.message,'bad')}};
+$('#again').onclick=()=>pick(exKey);
+$('#home2').onclick=()=>screen('home');
+
+const col=v=>v>=.85?'var(--ok)':v>=.6?'var(--amb)':'var(--red)';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let summaryText='';
+function results(){
+  screen('results');
+  const n=reps.length;
+  if(!n){$('#ringT').textContent='–';$('#ringV').style.strokeDashoffset=326.7;$('#resGrade').textContent='No full reps seen';
+    $('#resSub').textContent=`Make sure your whole body is in shot, side-on, and that you start from a still ${ex.name.toLowerCase()} start position.`;
+    $('#fixes').innerHTML=$('#crits').innerHTML=$('#chips').innerHTML='';summaryText='';return}
+  const rows=ex.criteria.map((c,i)=>{let wi=0;reps.forEach((r,j)=>{if(r.parts[i].sc<reps[wi].parts[i].sc)wi=j});
+    const avg=reps.reduce((a,r)=>a+r.parts[i].sc,0)/n;return{c,avg,pts:c.w*avg,lost:c.w*(1-avg),worst:reps[wi].parts[i],wi}});
+  const total=Math.round(reps.reduce((a,r)=>a+r.total,0)/n);
+  $('#ringT').textContent=total;requestAnimationFrame(()=>$('#ringV').style.strokeDashoffset=326.7*(1-total/100));
+  $('#ringV').style.stroke=col(total/100);
+  $('#resGrade').textContent=total>=90?'Excellent':total>=75?'Solid':total>=60?'Needs work':'Fix the basics first';
+  $('#resSub').textContent=`${ex.name} · ${n} rep${n>1?'s':''} · average score out of 100, judged for your proportions`;
+  const top=[...rows].sort((a,b)=>b.lost-a.lost).filter(r=>r.lost>=2.5).slice(0,3);
+  $('#fixes').innerHTML=top.length?top.map((r,i)=>`<div class="fix"><h3>${i+1}. ${esc(r.worst.cue)} <span class="mut small" style="font-family:Inter">(+${Math.round(r.lost)} pts available)</span></h3><p class="small mut">${esc(r.c.label)} — worst on rep ${r.wi+1}: ${esc(r.worst.val)}</p><p>${esc(r.c.fix)}</p><p><b>Drill:</b> ${esc(r.c.drill)}</p></div>`).join('')
+    :'<p>Nothing significant to fix — keep the form as the weight goes up.</p>';
+  $('#crits').innerHTML=rows.map(r=>`<div class="crit"><div><b>${esc(r.c.label)}</b><div class="small mut">${esc(r.worst.val)}</div></div><div class="pts">${Math.round(r.pts)}/${r.c.w}</div><div class="meter"><i style="width:${Math.round(r.avg*100)}%;background:${col(r.avg)}"></i></div></div>`).join('');
+  $('#chips').innerHTML=reps.map((r,i)=>`<span class="chip" style="background:${col(r.total/100)}" title="Rep ${i+1}">${r.total}</span>`).join('');
+  summaryText=`${ex.name} — ${total}/100 over ${n} reps\n`+rows.map(r=>`${r.c.label}: ${Math.round(r.pts)}/${r.c.w}`).join('\n')+(top.length?`\nFix first: ${top.map(r=>r.worst.cue).join('; ')}`:'');
+}
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summaryText);$('#copy').textContent='Copied'}catch{$('#copy').textContent='Copy failed'}setTimeout(()=>$('#copy').textContent='Copy summary',1500)};
+}
+</script>
+</body>
+</html>
