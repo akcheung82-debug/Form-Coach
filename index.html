@@ -79,6 +79,9 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
 .crit .pts{font:700 20px "Barlow Condensed",sans-serif;white-space:nowrap}
 .fix{border-left:4px solid var(--red);padding:10px 0 10px 14px;margin:14px 0}
 #playback{display:block;width:100%;max-height:70vh;background:#000;border-radius:14px}
+.adv{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:10px 0;background:var(--card)}
+.adv summary{font:700 20px "Barlow Condensed",sans-serif;cursor:pointer;min-height:32px}
+.adv h4{margin:12px 0 4px;font-size:15px}.adv ul{margin:0;padding-left:20px}.adv li{margin:4px 0}
 .spd{display:grid;grid-template-columns:52px minmax(0,1fr) 58px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
 .spd .b{height:14px;background:var(--line);border-radius:7px;overflow:hidden}.spd .b i{display:block;height:100%;border-radius:7px}
 .spd span:last-child{text-align:right;white-space:nowrap}
@@ -658,8 +661,73 @@ $('#again').onclick=()=>pick(exKey);
 $('#home2').onclick=()=>{renderClientBar();screen('home')};
 
 let summaryText='',testAns=null,sessionRec=null,lrLines=[];
+// ── what an imbalance usually means, how to check it, and how to fix it (o = the other side) ──
+const ADVICE={
+ 'Hip shift':(sd,o)=>({title:`Hips shifting to the ${sd}`,
+  why:[`Moving weight onto the ${sd} leg and off the ${o}: the ${o} side may have less ankle bend (dorsiflexion) or less hip flexion / internal rotation, so the body steers around it.`,
+       `Strength difference: the ${o} leg may be weaker, or the ${sd} leg dominant and taking over.`,
+       `Old injury, pain or guarding on the ${o} side.`,
+       'Set-up: one foot further forward or more turned out than the other, or a leg-length difference.'],
+  check:[`Knee-to-wall test each ankle: foot a set distance from the wall, can the knee touch it? A clear difference (around 2 cm or more) points to the ankle; check the ${o} side.`,
+       'Hip rotation in 90/90 sitting or lying: compare how far each hip turns in and out.',
+       `Single-leg box squat or step-down, 8 reps each side: is the ${o} leg harder or less controlled?`,
+       'Watch the feet on the video: are both feet set the same?'],
+  fix:[`If the ${o} ankle or hip is stiffer: knee-to-wall ankle mobilisations and 90/90 hip switches on the ${o} side, 2 × 10 before every lower-body session.`,
+       `Single-leg strength: split squats, step-ups and single-leg RDLs, 3 × 8–12, starting with the ${o} leg and matching reps on the other side to it (or an extra set on the ${o} side).`,
+       `Re-train the pattern: goblet squats with a light band round the hips pulling them to the ${sd}, so the athlete has to resist it and stay centred (reactive neuromuscular training). 2–3 × 8.`,
+       'Use a mirror or film from the front for the first few sets so they can feel and see centred.']}),
+ 'Knee cave':(sd,o)=>({title:`${sd[0].toUpperCase()+sd.slice(1)} knee caving in`,
+  why:[`Glute medius and glute max on the ${sd} side not controlling the thigh, so it rolls inwards under load. This is the most common reason.`,
+       `Limited ankle bend on the ${sd} side: the knee drops in to find depth.`,
+       `The ${sd} foot arch collapsing (over-pronation).`,
+       `Tight or dominant adductors (inner thigh) on the ${sd} side.`],
+  check:[`Single-leg squat or step-down on the ${sd} leg vs the ${o}: does the ${sd} knee dive inwards more?`,
+       `Side-lying hip abduction or clamshell: compare how many controlled reps each side manages; fewer on the ${sd} points to the glute medius.`,
+       `Knee-to-wall ankle test: compare the ${sd} side.`,
+       `Watch the ${sd} foot: does the arch drop as they squat?`],
+  fix:[`Glute medius strength on the ${sd} side: side-lying hip abduction and banded clamshells, 2–3 × 15, then side planks with top-leg lift, 3 × 20–30 s.`,
+       'Lateral band walks, 3 × 10 steps each way, as a warm-up.',
+       `Re-train the pattern: single-leg box squats on the ${sd} leg with a band pulling the knee inwards, so they actively push it out. 3 × 8.`,
+       'Foot cue: "tripod foot" (big toe, little toe, heel pressed down) to keep the arch up.',
+       `If the ${sd} ankle is stiff, add ankle mobilisations; once control improves, mini-band squats with the band just above the knees.`]}),
+ 'Knee cave both':()=>({title:'Both knees caving in',
+  why:['Weak or under-used glutes (medius and max) on both sides.','Limited ankle bend, so the knees fall in to get depth.','Stance too narrow, or toes pointing too straight for this athlete’s hips.','Load too heavy for their current control.'],
+  check:['Bodyweight squat: does it still happen with no load? If not, the load is the issue.','Try a slightly wider stance with toes turned out 15–30°: does it disappear?','Knee-to-wall ankle test on both sides.'],
+  fix:['Mini-band squats (band above the knees), 3 × 10, and lateral band walks as a warm-up.','Side-lying hip abduction and glute bridges with a band, 2–3 × 15.','Adjust the stance as above, and drop the load until the knees track for every rep.','Ankle mobility if the knee-to-wall test is limited.']}),
+ 'Hip drop':(sd,o)=>({title:`${sd[0].toUpperCase()+sd.slice(1)} hip dropping`,
+  why:[`In single-leg moments (lunges, split squats, step-ups, running) a hip that drops usually means the glute medius on the opposite, standing leg (${o}) isn’t holding the pelvis level. This is known as a Trendelenburg sign.`,
+       'In two-leg lifts it’s more often a knock-on from shifting or rotating the hips to one side.',
+       'A leg-length difference or a stiff lower back on one side.'],
+  check:[`Stand on the ${o} leg for 30 s: does the ${sd} hip drop? Compare with standing on the ${sd} leg.`,
+       'Side plank time each side: a big difference points to the lateral hip and core.',
+       'Look at the hips standing still: if one is clearly lower at rest too, consider a leg-length check with a physio.'],
+  fix:[`Hip hikes standing on the ${o} leg on a step: let the ${sd} hip drop then lift it level using the ${o} glute, 3 × 12.`,
+       `Side-lying hip abduction and side planks on the ${o} side, 2–3 sets; add a set to the weaker side.`,
+       `Single-leg RDLs and step-downs on the ${o} leg, 3 × 8, keeping the hips level in a mirror.`]}),
+ 'Shoulder drop':(sd,o)=>({title:`${sd[0].toUpperCase()+sd.slice(1)} shoulder dropping`,
+  why:[`The ${sd} side bending or twisting under load: often less thoracic (upper-back) rotation or a tighter lat on one side.`,
+       `Upper-back or shoulder-blade muscles weaker on the ${sd} side, often linked to handedness.`,
+       'A structural curve of the spine (scoliosis) in some people.'],
+  check:['Standing still, is the shoulder lower at rest too? If so, and it doesn’t change when they stand tall, it may be structural.',
+       'Back to a wall, raise each arm overhead: is one side shorter of the wall?',
+       `Single-arm row and single-arm press reps each side: is the ${sd} side weaker?`],
+  fix:[`Single-arm rows and presses, 3 × 8–12, starting with the ${sd} side.`,
+       'Suitcase carries each side, 3 × 20–30 m, staying perfectly level.',
+       'Thoracic rotation (open books) and lat stretches on the tighter side, 2 × 10.',
+       'If the shoulder is low at rest and doesn’t correct, or there’s back pain, refer to a physio.']}),
+ 'Side lean':(sd,o)=>({title:`Leaning to the ${sd}`,
+  why:[`Shifting weight onto the ${sd} side, often for the same reasons as a hip shift (stiffer or weaker ${o} side).`,
+       `Lateral core (obliques, quadratus lumborum) weaker on one side.`,
+       `Leaning the trunk over the ${sd} leg to make up for a weak ${sd} glute medius.`],
+  check:['Side plank time each side.','Single-leg stance on each leg: does the trunk lean over the standing leg?','Check whether there’s also a hip shift; fix that first if so.'],
+  fix:['Side planks both sides, 3 × 20–40 s, with an extra set on the side that tires first.','Suitcase carries each side, 3 × 20–30 m, staying perfectly upright.','Offset-loaded goblet squats or single-arm overhead carries, 3 × 8 or 20 m, focusing on staying vertical.']}),
+ 'Uneven bar':(sd,o)=>({title:`${sd[0].toUpperCase()+sd.slice(1)} arm lagging`,
+  why:[`Less overhead mobility on the ${sd} side (tight lat, pec or stiff upper back).`,`The ${sd} arm or shoulder weaker.`,`Poor shoulder-blade control on the ${sd} side.`],
+  check:['Back to a wall, raise each arm overhead: does the ${sd} arm reach the wall?'.replace('${sd}',sd),`Single-arm dumbbell press: max reps each side with the same weight.`],
+  fix:[`Single-arm dumbbell or landmine presses, 3 × 8–12, starting with the ${sd} arm.`,'Wall slides and lat stretches, 2 × 10, before pressing.','Thoracic extension over a foam roller, 1–2 minutes.']})
+};
 function renderLR(){
-  lrLines=[];const L=reps.map(r=>r.lr).filter(Boolean),w=$('#lrWrap');w.hidden=!(ex.viewMode&&L.length);if(w.hidden)return;
+  lrLines=[];const finds=[];const L=reps.map(r=>r.lr).filter(Boolean),w=$('#lrWrap');w.hidden=!(ex.viewMode&&L.length);if(w.hidden)return;
   const front=ex.viewMode==='front',n=L.length;
   const toward=d=>((d>0)===front)?'left':'right';            // picture-right is the athlete's left when they face the phone
   const lower=d=>toward(-d);                                     // tilt > 0 means the picture-left side is lower
@@ -670,20 +738,28 @@ function renderLR(){
     const side=cnt.left>=cnt.right?'left':'right',k=cnt[side],avg=hits.length?hits.reduce((a,v)=>a+Math.abs(v),0)/hits.length:0;
     const strong=k>=Math.max(2,Math.ceil(n*.6));
     const txt=!hits.length?'Even on both sides.':`${unit.replace('{side}',side)} on ${k} of ${n} rep${n>1?'s':''} (average ${fmt(avg)}).`+(cnt.left&&cnt.right?` The other way on ${Math.min(cnt.left,cnt.right)}.`:'');
-    if(strong)lrLines.push(`${label}: ${unit.replace('{side}',side)} on ${k} of ${n} reps`);
+    if(strong){lrLines.push(`${label}: ${unit.replace('{side}',side)} on ${k} of ${n} reps`);finds.push({type:label,side,k,n})}
     return`<div class="crit"><div><b>${label}</b><div class="small mut">${esc(txt)}</div></div><div class="pts" style="color:${strong?'var(--red)':hits.length?'var(--amb)':'var(--ok)'}">${strong?'Pattern':hits.length?'Mixed':'Even'}</div></div>`}
   const kneeAvg=k=>L.reduce((a,x)=>a+Math.max(0,x[k]),0)/n,aL=kneeAvg(kneeSide.L==='left'?'valgL':'valgR'),aR=kneeAvg(kneeSide.L==='left'?'valgR':'valgL');
   const bar=(lab,v)=>`<div class="spd"><span>${lab}</span><div class="b"><i style="width:${Math.min(100,v*300)}%;background:${v>=.18?'var(--red)':v>=.08?'var(--amb)':'var(--ok)'}"></i></div><span>${pct(v)}%</span></div>`;
   let html=`<p style="margin:0 0 6px">Measured from the ${front?'front':'back'}. “Left” and “right” are the athlete’s own sides.</p>`;
   html+=pattern('Hip shift',L.map(x=>x.shift),.08,toward,'Hips shifted to the {side}',v=>`${pct(v)}% of hip width`);
   html+=`<div class="crit"><div style="grid-column:1/-1"><b>Knee cave</b><div class="small mut">How far each knee moves inside its own foot, compared with standing, as % of hip width.</div>${bar('Left',aL)}${bar('Right',aR)}</div></div>`;
-  if(Math.max(aL,aR)>=.08&&Math.abs(aL-aR)>=.06)lrLines.push(`Knee cave: worse on the ${aL>aR?'left':'right'} knee`);
+  if(Math.max(aL,aR)>=.08&&Math.abs(aL-aR)>=.06){lrLines.push(`Knee cave: worse on the ${aL>aR?'left':'right'} knee`);finds.push({type:'Knee cave',side:aL>aR?'left':'right'})}
+  else if(Math.min(aL,aR)>=.12){lrLines.push('Knee cave: both knees');finds.push({type:'Knee cave both'})}
   html+=pattern('Hip drop',L.map(x=>x.hip),.08,lower,'{side} hip dropped lower',v=>`${pct(v)}% of hip width`);
   html+=pattern('Shoulder drop',L.map(x=>x.sh),.05,lower,'{side} shoulder dropped lower',v=>`${pct(v)}% of shoulder width`);
   html+=pattern('Side lean',L.map(x=>x.lean),4,toward,'Leaned to the {side}',v=>`${Math.round(v)}°`);
   if(ex.criteria.some(c=>c.id==='bar'))html+=pattern('Uneven bar',L.map(x=>x.wr),.05,lower,'{side} hand lower',v=>`${pct(v)}% of torso length`);
-  html+=lrLines.length?`<div class="fix" style="margin-top:16px"><h3>One-sided pattern found</h3><p>${esc(lrLines.join('. '))}.</p><p>A repeated pattern to one side usually points to a difference between sides in mobility (ankle, hip or thoracic) or strength, or an old injury. Check those, then use single-side work starting on the weaker side: split squats, single-leg RDLs, offset-loaded goblet squats or single-arm presses. Re-film from the ${front?'front':'back'} in 2–3 weeks to see if it’s evening out.</p></div>`
-    :'<p class="note">No consistent one-sided pattern in this set.</p>';
+  if(finds.length){
+    html+=`<h3 style="margin-top:18px">Likely reasons and how to fix them</h3><p class="small mut" style="margin:4px 0 8px">Camera checks show <i>what</i> is happening; the quick checks below help you find <i>why</i> before choosing the fix.</p>`;
+    html+=finds.map((f,i)=>{const a=ADVICE[f.type];if(!a)return'';const x=a(f.side,f.side==='left'?'right':'left',ex);
+      return`<details class="adv"${i===0?' open':''}><summary>${esc(x.title)}</summary>
+        <h4>Likely reasons</h4><ul>${x.why.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
+        <h4>Quick checks</h4><ul>${x.check.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
+        <h4>Fix plan</h4><ul>${x.fix.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>`}).join('');
+    html+=`<p class="small mut" style="margin-top:12px">Re-film from the ${front?'front':'back'} every 2–3 weeks to see whether it’s evening out. If there’s pain, pins and needles, a past injury on that side, or a difference that doesn’t improve after 4–6 weeks, refer to a physiotherapist.</p>`;
+  }else html+='<p class="note">No consistent one-sided pattern in this set.</p>';
   $('#lr').innerHTML=html;
 }
 function renderEffort(){
