@@ -36,6 +36,17 @@ h1{font-size:clamp(40px,9vw,56px);letter-spacing:.5px}h2{font-size:28px;margin-b
 .ex:active{transform:scale(.98)}.ex svg{width:100%;height:auto;aspect-ratio:1;display:block}
 .ex b{font:700 22px "Barlow Condensed",sans-serif}.ex span{font-size:13px;color:var(--mut);line-height:1.35}
 button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.cbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.cbar select{font:600 17px Inter,sans-serif;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);flex:1 1 200px;max-width:340px}
+.form{display:grid;gap:10px;max-width:460px}.form label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+.form input,.form textarea{font:16px Inter,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.lifts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px}
+.lift{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.lift h3{margin-bottom:6px}.lift .nums{display:flex;gap:16px;font-size:14px;color:var(--mut)}.lift .nums b{display:block;font:700 26px "Barlow Condensed",sans-serif;color:var(--ink)}
+.trend{display:flex;align-items:flex-end;gap:3px;height:44px;margin:10px 0}.trend i{flex:1;min-width:4px;max-width:22px;border-radius:3px 3px 0 0}
+.sess{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.sess .sc{font:700 24px "Barlow Condensed",sans-serif}.sess .del{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--mut);cursor:pointer;font-size:12px}
+.note{background:var(--card);border-radius:12px;padding:10px 14px;margin-top:12px;font-size:15px}
 .tabs{display:flex;margin-top:28px;border-bottom:2px solid var(--line)}
 .tabs button{flex:1;border:0;background:none;color:var(--mut);font:700 24px "Barlow Condensed",sans-serif;padding:10px 6px;min-height:48px;cursor:pointer;border-bottom:4px solid transparent;margin-bottom:-2px}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
@@ -93,6 +104,10 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
   </div></header>
 
   <section class="band"><div class="wrap">
+    <span class="lbl">Client</span>
+    <div class="cbar"><select id="clientSel" aria-label="Client"></select><button class="btn ghost" id="addClient">+ Add client</button><button class="btn ghost" id="openClient">Progress</button></div>
+    <form class="form panel" id="newClient" hidden><h3>New client</h3><label>Name<input id="ncName" required maxlength="40" autocomplete="off"></label><label>Notes (optional)<input id="ncNotes" maxlength="140" placeholder="Goals, injuries, programme…"></label><div class="row"><button class="btn red" type="submit">Save client</button><button class="btn ghost" type="button" id="ncCancel">Cancel</button></div></form>
+    <div style="height:22px"></div>
     <div class="row">
       <div id="filmWrap"><span class="lbl">Filming moving stations</span><div class="seg" id="filmSeg"><button data-v="pass">Pass-by (phone still)</button><button data-v="follow">Follow with camera</button></div></div>
       <div id="durWrap"><span class="lbl">Timed set</span><div class="seg" id="durSeg"><button data-v="30">30 s</button><button data-v="60">60 s</button></div></div>
@@ -144,11 +159,28 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
   </div>
 </section>
 
+<main id="client" hidden>
+  <section class="band"><div class="wrap">
+    <button class="btn ghost" id="cBack">← All lifts</button>
+    <h1 id="cName" style="margin-top:18px">Client</h1><p class="mut" id="cNotes" style="margin:6px 0 0"></p>
+    <div class="row" style="margin-top:14px"><button class="btn ghost" id="cEdit">Edit</button><button class="btn ghost" id="cExport">Export backup</button><button class="btn ghost" id="cImport">Import backup</button><button class="btn ghost" id="cDelete">Delete client</button></div>
+    <input type="file" id="impFile" accept="application/json,.json" hidden>
+    <div id="cMsg"></div>
+    <form class="form panel" id="editClient" hidden><label>Name<input id="ecName" required maxlength="40"></label><label>Notes<input id="ecNotes" maxlength="140"></label><div class="row"><button class="btn red" type="submit">Save</button><button class="btn ghost" type="button" id="ecCancel">Cancel</button></div></form>
+    <h2 style="margin-top:28px">Lifts</h2><div class="lifts" id="cLifts"></div>
+    <h2 style="margin-top:28px">Sessions</h2><div id="cSessions"></div>
+    <p class="small mut" style="margin-top:20px">Client data is stored only on this phone. Use Export backup regularly, and Import backup to move it to a new phone.</p>
+  </div></section>
+</main>
+
 <main id="results" hidden>
   <section class="band"><div class="wrap">
     <div class="score">
       <svg class="ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="12"/><circle class="v" id="ringV" cx="60" cy="60" r="52" fill="none" stroke="var(--red)" stroke-width="12" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7" transform="rotate(-90 60 60)"/><text id="ringT" x="60" y="70" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="40" fill="currentColor">0</text></svg>
       <div><h1 id="resGrade" style="font-size:clamp(34px,7vw,48px)">Solid</h1><p class="mut" id="resSub" style="margin:6px 0 0"></p></div>
+    </div>
+    <div class="note" id="progNote" hidden></div>
+    <div hidden>
     </div>
     <section id="vidWrap" hidden>
       <h2 style="margin-top:24px">Your set on video</h2>
@@ -260,6 +292,8 @@ const EX=window.EXERCISES;
 const figSvg=k=>{const fg=EX[k].figure||{lines:[],head:[50,20],floor:92},FIG={[k]:fg.lines},HEAD={[k]:fg.head};return `<svg viewBox="0 0 100 100" aria-hidden="true"><line x1="4" y1="${fg.floor??92}" x2="96" y2="${fg.floor??92}" stroke="var(--line)" stroke-width="2"/>${FIG[k].map((pl,i)=>`<polyline points="${pl.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${i===0?'var(--red)':'currentColor'}" stroke-width="${(fg.thin||[]).includes(i)?3:5}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}<circle cx="${HEAD[k][0]}" cy="${HEAD[k][1]}" r="6" fill="currentColor"/>${FIG[k].flat().map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.4" fill="var(--bg)" stroke="currentColor" stroke-width="1.5"/>`).join('')}</svg>`};
 
 const $=s=>document.querySelector(s);
+const col=v=>v>=.85?'var(--ok)':v>=.6?'var(--amb)':'var(--red)';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('fc.'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('fc.'+k,JSON.stringify(v))}catch{}}};
 const S=Object.assign({src:'live',cam:'user',acc:'accurate',voice:'on',target:'5',tab:'gym',dur:'30',rec:'on',film:'pass'},store.get('settings',{}));
 const VER='0.10.14',BASE=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}`;
@@ -287,13 +321,72 @@ renderGrid();
 $('#grid').addEventListener('click',e=>{const b=e.target.closest('.ex');if(!b)return;pick(b.dataset.k)});
 
 function showErr(t){const el=$('#err');el.textContent=t;el.hidden=!t}
-function screen(id){for(const s of['home','live','results'])$('#'+s).hidden=s!==id;window.scrollTo(0,0)}
+function screen(id){for(const s of['home','live','results','client'])$('#'+s).hidden=s!==id;window.scrollTo(0,0)}
 function say(t){if(S.voice!=='on'||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.05;speechSynthesis.speak(u)}catch{}}
 function msg(t,cls=''){const m=$('#msg');m.textContent=t;m.className='msg '+cls}
 
+// ── clients (stored on this phone) ──
+function newClient(name,notes=''){return{id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,notes,created:new Date().toISOString(),ratios:null,rir:{},history:[]}}
+let DB=store.get('clients',null);
+if(!DB){DB={list:[],current:''};const r=store.get('ratios',null),p=store.get('rirProfiles',null);
+  if(r||(p&&Object.keys(p).length)){const c=newClient('Me');c.ratios=r;c.rir=p||{};DB.list.push(c);DB.current=c.id}store.set('clients',DB)}
+const saveDB=()=>store.set('clients',DB);
+const guest={ratios:null,rir:{}};
+const client=()=>DB.list.find(c=>c.id===DB.current)||null;
+const who=()=>client()||guest;
+const getRatios=()=>who().ratios;
+function setRatios(r){who().ratios=r;if(client())saveDB()}
+function setRir(all){who().rir=all;if(client())saveDB()}
+const fmtD=iso=>{const d=new Date(iso);return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})};
+function renderClientBar(){
+  $('#clientSel').innerHTML=`<option value="">Guest (not saved)</option>`+DB.list.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  $('#clientSel').value=client()?DB.current:'';$('#openClient').hidden=!client();
+}
+$('#clientSel').onchange=e=>{DB.current=e.target.value;saveDB();renderClientBar();renderProps()};
+$('#addClient').onclick=()=>{$('#newClient').hidden=false;$('#ncName').value='';$('#ncNotes').value='';$('#ncName').focus()};
+$('#ncCancel').onclick=()=>{$('#newClient').hidden=true};
+$('#newClient').onsubmit=e=>{e.preventDefault();const n=$('#ncName').value.trim();if(!n)return;const c=newClient(n,$('#ncNotes').value.trim());DB.list.push(c);DB.current=c.id;saveDB();$('#newClient').hidden=true;renderClientBar();renderProps()};
+$('#openClient').onclick=()=>{if(client()){renderClient();screen('client')}};
+$('#cBack').onclick=()=>{renderClientBar();renderProps();screen('home')};
+function renderClient(){
+  const c=client();if(!c)return;$('#cName').textContent=c.name;$('#cNotes').textContent=c.notes||'';$('#cMsg').innerHTML='';$('#editClient').hidden=true;
+  const by={};c.history.forEach(h=>{(by[h.ex]=by[h.ex]||[]).push(h)});
+  const keys=Object.keys(by).sort((a,b)=>by[b][0].date.localeCompare(by[a][0].date));
+  $('#cLifts').innerHTML=keys.length?keys.map(k=>{const H=by[k],last=H[0],best=H.reduce((m,h)=>h.score>m.score?h:m,H[0]),tr=H.slice(0,12).reverse(),cal=c.rir[k];
+    return`<div class="lift"><h3>${esc(last.name)}</h3><div class="nums"><div><b>${last.score}</b>last · ${esc(fmtD(last.date).split(' ').slice(0,2).join(' '))}</div><div><b>${best.score}</b>best</div><div><b>${H.length}</b>sets</div></div>
+      <div class="trend" title="Last ${tr.length} sets, oldest first">${tr.map(h=>`<i style="height:${Math.max(6,Math.min(100,(h.score-40)/60*100))}%;background:${col(h.score/100)}"></i>`).join('')}</div>
+      ${cal?`<p class="small mut" style="margin:0 0 8px">RIR calibrated ${esc(cal.date)}${cal.e1rm?` · est. 1RM ${cal.e1rm} kg, 10RM ${cal.e10} kg`:''}</p>`:''}
+      ${EX[k]?`<button class="btn ghost" data-film="${esc(k)}">Film ${esc(last.name)}</button>`:''}</div>`}).join(''):'<p class="mut">No sets yet. Pick a lift on the home screen with this client selected.</p>';
+  $('#cSessions').innerHTML=c.history.slice(0,60).map(h=>`<div class="sess"><div><b>${esc(h.name)}</b><div class="small mut">${esc(fmtD(h.date))} · ${h.n} ${esc(h.unit)}${h.timed?` in ${h.timed} s`:''}${h.rir?` · RIR ${esc(h.rir)} at end`:''}${h.test?` · 10RM test${h.test.kg?` @ ${h.test.kg} kg`:''}`:''}${h.top&&h.top.length?`<br>Fix: ${esc(h.top.join('; '))}`:''}</div></div><div class="sc" style="color:${col(h.score/100)}">${h.score}</div><button class="del" data-del="${esc(h.id)}" aria-label="Delete set">✕</button></div>`).join('')||'';
+}
+$('#cLifts').onclick=e=>{const b=e.target.closest('[data-film]');if(!b)return;const k=b.dataset.film;S.tab=EX[k].group||'gym';store.set('settings',S);renderGrid();screen('home');pick(k)};
+$('#cSessions').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;
+  if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Sure?';b.style.color='var(--red)';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='✕';b.style.color=''}},3000);return}
+  const c=client();c.history=c.history.filter(h=>h.id!==b.dataset.del);saveDB();renderClient()};
+$('#cEdit').onclick=()=>{const c=client();$('#ecName').value=c.name;$('#ecNotes').value=c.notes||'';$('#editClient').hidden=false};
+$('#ecCancel').onclick=()=>{$('#editClient').hidden=true};
+$('#editClient').onsubmit=e=>{e.preventDefault();const c=client(),n=$('#ecName').value.trim();if(!n)return;c.name=n;c.notes=$('#ecNotes').value.trim();saveDB();renderClient()};
+$('#cDelete').onclick=()=>{const b=$('#cDelete');
+  if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent=`Tap again to delete ${client().name}`;b.style.color='var(--red)';setTimeout(()=>{b.dataset.armed='';b.textContent='Delete client';b.style.color=''},4000);return}
+  b.dataset.armed='';b.textContent='Delete client';b.style.color='';DB.list=DB.list.filter(c=>c.id!==DB.current);DB.current='';saveDB();renderClientBar();renderProps();screen('home')};
+$('#cExport').onclick=async()=>{
+  const d=new Date(),name=`form-coach-backup-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.json`;
+  const blob=new Blob([JSON.stringify({app:'form-coach',version:1,exported:d.toISOString(),clients:DB.list},null,1)],{type:'application/json'}),file=new File([blob],name,{type:'application/json'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Form Coach backup'});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);
+  $('#cMsg').innerHTML=`<p class="note">Backup saved as ${esc(name)} (${DB.list.length} client${DB.list.length===1?'':'s'}).</p>`};
+$('#cImport').onclick=()=>{$('#impFile').value='';$('#impFile').click()};
+$('#impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const d=JSON.parse(await f.text());if(!d||d.app!=='form-coach'||!Array.isArray(d.clients))throw new Error('Not a Form Coach backup file.');
+    let added=0,merged=0;for(const c of d.clients){if(!c||!c.id||!c.name||!Array.isArray(c.history))continue;
+      const ex0=DB.list.find(x=>x.id===c.id);
+      if(!ex0){DB.list.push({...newClient(String(c.name)),...c});added++}
+      else{const ids=new Set(ex0.history.map(h=>h.id));ex0.history=ex0.history.concat(c.history.filter(h=>!ids.has(h.id))).sort((a,b)=>b.date.localeCompare(a.date));ex0.rir={...c.rir,...ex0.rir};ex0.ratios=ex0.ratios||c.ratios;merged++}}
+    saveDB();renderClientBar();if(client())renderClient();$('#cMsg').innerHTML=`<p class="note">Imported: ${added} new client${added===1?'':'s'}, ${merged} merged.</p>`}
+  catch(err){$('#cMsg').innerHTML=`<p class="err">${esc(err.message||'Could not read that file.')}</p>`}};
 function renderProps(){
-  const r=store.get('ratios',null),el=$('#prop');
-  if(!r){el.innerHTML='<h3>Your proportions</h3><p class="mut" style="margin:6px 0 0">Measured automatically the first time you film a lift. Long thighs, a short torso or long arms change what good form looks like for you — the scoring adjusts once it knows.</p>';return}
+  const r=getRatios(),el=$('#prop'),cn=client()?client().name:'';
+  if(!r){el.innerHTML=(cn?`<h3>${esc(cn)}’s proportions</h3>`:'<h3>Your proportions</h3>')+'<p class="mut" style="margin:6px 0 0">Measured automatically the first time you film a lift. Long thighs, a short torso or long arms change what good form looks like for you — the scoring adjusts once it knows.</p>';return}
   const tag=(v,t,lo,hi)=>v>t*hi?'long':v<t*lo?'short':'average';
   const notes=[];
   const fl=tag(r.femur,TYPICAL.femur,.92,1.08);
@@ -303,8 +396,8 @@ function renderProps(){
   const al=tag(r.arm,TYPICAL.arm,.93,1.07);
   if(al==='long')notes.push('Long arms: hips can start higher in a deadlift, but push-ups and presses have further to travel.');
   if(al==='short')notes.push('Short arms: expect a lower hip start in the deadlift and a more upright back angle; presses are a short trip.');
-  el.innerHTML=`<h3>Your proportions</h3><p style="margin:6px 0">Thigh ÷ torso <b>${r.femur.toFixed(2)}</b> · Shin ÷ torso <b>${r.tibia.toFixed(2)}</b> · Arm ÷ torso <b>${r.arm.toFixed(2)}</b></p><ul class="steps">${notes.map(n=>`<li>${n}</li>`).join('')}</ul><button class="btn ghost" id="recal" style="margin-top:8px">Re-measure next time</button>`;
-  $('#recal').onclick=()=>{store.set('ratios',null);renderProps()};
+  el.innerHTML=`<h3>${cn?esc(cn)+'’s':'Your'} proportions</h3><p style="margin:6px 0">Thigh ÷ torso <b>${r.femur.toFixed(2)}</b> · Shin ÷ torso <b>${r.tibia.toFixed(2)}</b> · Arm ÷ torso <b>${r.arm.toFixed(2)}</b></p><ul class="steps">${notes.map(n=>`<li>${n}</li>`).join('')}</ul><button class="btn ghost" id="recal" style="margin-top:8px">Re-measure next time</button>`;
+  $('#recal').onclick=()=>{setRatios(null);renderProps()};
 }
 renderProps();
 
@@ -360,7 +453,7 @@ async function start(m,file){
   mode=m;reps=[];lastRep=null;cal=new Cal();det=new Reps(ex);smooth=null;
   phase='cal';shown=0;goAt=0;flash=null;lastP=null;$('#count').hidden=true;if(rec)stopRec(false);
   timed=(ex.group==='hyrox')&&!passby;dur=+S.dur;endAt=null;warned=false;$('#hudTime').hidden=!timed;$('#hudTime').textContent=fmtT(dur);
-  $('#hudEx').textContent=ex.name;$('#hudReps').textContent=(timed||passby||S.target==='test')?'0':`0/${S.target}`;$('#hudUnit').textContent=ex.unit||'reps';$('#hudScore').textContent='–';$('#flip').hidden=m!=='live';
+  $('#hudEx').textContent=ex.name;$('#hudAng').textContent=client()?client().name:'Guest';$('#hudReps').textContent=(timed||passby||S.target==='test')?'0':`0/${S.target}`;$('#hudUnit').textContent=ex.unit||'reps';$('#hudScore').textContent='–';$('#flip').hidden=m!=='live';
   screen('live');say('');
   try{
     if(m==='live'){
@@ -442,7 +535,7 @@ function handle(res,t){
   const done=det.push(t,f);
   if(done){const r=scoreRep(ex,done,ctxNow());r.at=t;onRep(r)}
 }
-function ratiosNow(){return cal&&cal.n>=15&&Number.isFinite(cal.ratios().femur)?cal.ratios():store.get('ratios',TYPICAL)}
+function ratiosNow(){return cal&&cal.n>=15&&Number.isFinite(cal.ratios().femur)?cal.ratios():(getRatios()||TYPICAL)}
 function ctxNow(){const r=ratiosNow();return{allow:squatAllow(r),allowL:lungeAllow(r),heel:fin(cal.get('heel'),0),heelB:fin(cal.get('heelB'),0),neck:fin(cal.get('neck'),170),shFlex:fin(cal.get('shFlex'),15),hipY:fin(cal.get('hipY'),NaN)}}
 
 // ── recording the set with the overlay burned in ──
@@ -499,7 +592,7 @@ function draw(g,P,f,k=1){
 // ── effort: reps in reserve from how much the lifting speed drops ──
 const rirOn=()=>ex.group!=='hyrox'&&ex.rir!==false&&!passby;
 const testMode=()=>S.target==='test'&&rirOn()&&!timed;
-const profiles=()=>store.get('rirProfiles',{});
+const profiles=()=>who().rir||{};
 function vlSeries(list){ // speed loss after each rep: latest speed (averaged with the one before from rep 3) vs the faster of the first two
   const v=list.map(r=>r.vel).filter(Number.isFinite);if(v.length<2)return null;const best=Math.max(v[0],v[1]);
   const vl=v.map((x,i)=>i<2?Math.max(0,1-x/best):Math.max(0,1-(x+v[i-1])/2/best));return{v,best,vl}}
@@ -530,19 +623,19 @@ function onRep(r){
 function stop(){run=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.pause();try{wake&&wake.release()}catch{}wake=null}
 function finish(){
   if(passby&&passStart){timed=true;endAt=lastSeen;dur=Math.max(1,Math.round((lastSeen-passStart)/1000))}
-  if(cal&&cal.n>=30){const r=cal.ratios();if(Object.values(r).every(Number.isFinite))store.set('ratios',r)}
-  stop();results();renderProps();
+  if(cal&&cal.n>=30){const r=cal.ratios();if(Object.values(r).every(Number.isFinite))setRatios(r)}
+  stop();results();
+  const c0=client();if(c0&&sessionRec){c0.history.unshift(sessionRec);if(c0.history.length>1000)c0.history.length=1000;saveDB()}
+  renderProps();
   $('#vidWrap').hidden=true;stopRec(true).then(showVideo);
 }
 $('#finish').onclick=finish;
 $('#quit').onclick=()=>{stop();stopRec(false);screen('home')};
 $('#flip').onclick=async()=>{S.cam=S.cam==='user'?'environment':'user';store.set('settings',S);segInit('#camSeg','cam');try{await openCam();smooth=null}catch(e){msg(e.message,'bad')}};
 $('#again').onclick=()=>pick(exKey);
-$('#home2').onclick=()=>screen('home');
+$('#home2').onclick=()=>{renderClientBar();screen('home')};
 
-const col=v=>v>=.85?'var(--ok)':v>=.6?'var(--amb)':'var(--red)';
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let summaryText='',testAns=null;
+let summaryText='',testAns=null,sessionRec=null;
 function renderEffort(){
   const wrap=$('#effortWrap'),e=rirOn()?vlNow(reps):null;wrap.hidden=!e;if(!e)return;
   const isTest=testMode(),prof=profiles()[exKey],n=reps.length;
@@ -567,18 +660,20 @@ function renderEffort(){
       const ser=vlSeries(reps),X=ser.vl,Y=X.map((_,i)=>M-(i+1)),mxv=X.reduce((p,c)=>p+c,0)/X.length,myv=Y.reduce((p,c)=>p+c,0)/Y.length;
       const sxx=X.reduce((p,x)=>p+(x-mxv)**2,0);let bb=sxx>1e-6?X.reduce((p,x,i)=>p+(x-mxv)*(Y[i]-myv),0)/sxx:NaN;
       if(!Number.isFinite(bb)||bb>-2)bb=-(M-1)/Math.max(.15,e.vl);const aa=myv-bb*mxv;
-      const all=profiles();all[exKey]={a:aa,b:bb,max:M,vlFail:e.vl,date:new Date().toLocaleDateString('en-GB')};store.set('rirProfiles',all);
+      const all=profiles();const rnd=x=>Math.round(x*2)/2,e1=kg>0?rnd(kg*(1+M/30)):null,e10=e1?rnd(e1/(1+10/30)):null;
+      all[exKey]={a:aa,b:bb,max:M,vlFail:e.vl,date:new Date().toLocaleDateString('en-GB'),kg:kg>0?kg:null,e1rm:e1,e10};setRir(all);
+      const c=client();if(c&&sessionRec){const h=c.history.find(x=>x.id===sessionRec.id);if(h){h.test={reps:n,rir:testAns,kg:kg>0?kg:null,e1rm:e1};saveDB()}}
       let out=`<p style="margin-top:12px"><b>Saved.</b> ${esc(ex.name)} will now estimate reps in reserve from this athlete's own speed loss: ${n} reps done${rir?` + ${testAns} in reserve`:''} = about <b>${M}</b> reps possible, with speed dropping ${vlP}% by the end.</p>`;
       if(kg>0){const one=kg*(1+M/30),ten=one/(1+10/30),rnd=x=>Math.round(x*2)/2;
         out+=`<div class="est"><div><b>${rnd(one)} kg</b><span>estimated 1RM (Epley)</span></div><div><b>${rnd(ten)} kg</b><span>estimated 10RM</span></div></div>`;
         out+=`<p class="small mut" style="margin-top:8px">${M<8?'They hit fewer than 8 reps, so this was heavier than a 10RM. Use the 10RM figure above next time.':M>12?'They had more than 12 reps in them, so this was lighter than a 10RM. Use the 10RM figure above next time.':'Good choice of weight: this was close to a true 10RM.'} 1RM estimates from high-rep sets are rough; they get less accurate the further from 10 reps.</p>`}
-      out+='<p class="small mut">Calibration is saved for this lift on this phone. Re-test when you switch athlete or every 4–6 weeks as they get stronger.</p>';
+      out+=`<p class="small mut">${client()?`Saved to ${esc(client().name)}’s profile for this lift. Re-test every 4–6 weeks as they get stronger.`:'You’re in Guest mode, so this calibration is only kept until you leave this page. Add a client to keep it.'}</p>`;
       $('#testOut').innerHTML=out;summaryText+=`\n10RM test: ${n} reps + ${testAns} in reserve${kg>0?`, ${kg} kg`:''}`};
   }
 }
 function results(){
-  screen('results');
-  const n=reps.length;
+  screen('results');sessionRec=null;$('#progNote').hidden=true;
+  const n=reps.length,cl=client();
   if(!n){$('#ringT').textContent='–';$('#ringV').style.strokeDashoffset=326.7;$('#resGrade').textContent='No full reps seen';
     $('#resSub').textContent=`Make sure your whole body is in shot, side-on, and that you start from a still ${ex.name.toLowerCase()} start position.`;
     $('#fixes').innerHTML=$('#crits').innerHTML=$('#chips').innerHTML=$('#good').innerHTML='';$('#overall').hidden=true;summaryText='';return}
@@ -590,7 +685,8 @@ function results(){
   $('#ringV').style.stroke=col(total/100);
   $('#resGrade').textContent=total>=90?'Excellent':total>=75?'Solid':total>=60?'Needs work':'Fix the basics first';
   const unit=ex.unit||'reps',rate=Math.round(n*60/dur);
-  $('#resSub').textContent=timed?`${ex.name} · ${passby?`pass-by, ${dur} s in shot`:`${dur} s timed set`} · ${n} ${unit} (${rate} a minute)`:`${ex.name} · ${n} of ${target} ${unit}${n<target?' (stopped early)':''} · scored for your proportions`;
+  $('#resSub').textContent=timed?`${ex.name} · ${passby?`pass-by, ${dur} s in shot`:`${dur} s timed set`} · ${n} ${unit} (${rate} a minute)`:S.target==='test'?`${ex.name} · 10RM test · ${n} ${unit}`:`${ex.name} · ${n} of ${target} ${unit}${n<target?' (stopped early)':''} · scored for your proportions`;
+  if(cl)$('#resSub').textContent=cl.name+' · '+$('#resSub').textContent.replace('scored for your proportions','scored for their build');
   const top=[...rows].sort((a,b)=>b.lost-a.lost).filter(r=>r.lost>=2.5).slice(0,3);
   $('#fixes').innerHTML=top.length?top.map((r,i)=>`<div class="fix"><h3>${i+1}. ${esc(r.worst.cue)} <span class="mut small" style="font-family:Inter">(+${Math.round(r.lost)} pts available)</span></h3><p class="small mut">${esc(r.c.label)} — worst on rep ${r.wi+1}: ${esc(r.worst.val)}</p><p>${esc(r.c.fix)}</p><p><b>Drill:</b> ${esc(r.c.drill)}</p></div>`).join('')
     :'<p>Nothing significant to fix — keep the form as the weight goes up.</p>';
@@ -624,9 +720,19 @@ function results(){
   $('#good').innerHTML=good.length?good.map(r=>`<li><b>${esc(r.c.label)}</b> <span class="mut small">${Math.round(r.pts)}/${r.c.w}</span></li>`).join(''):'<li class="mut">Nothing scored consistently high yet. Start with the fixes below.</li>';
   $('#crits').innerHTML=rows.map(r=>`<div class="crit"><div><b>${esc(r.c.label)}</b><div class="small mut">${esc(r.worst.val)}</div></div><div class="pts">${Math.round(r.pts)}/${r.c.w}</div><div class="meter"><i style="width:${Math.round(r.avg*100)}%;background:${col(r.avg)}"></i></div></div>`).join('');
   $('#chips').innerHTML=reps.map((r,i)=>`<span class="chip" style="background:${col(r.total/100)}"><small>Rep ${i+1}</small>${r.total}</span>`).join('');
-  summaryText=`${ex.name}: ${total}/100 ${timed?`(${dur} s timed set, ${n} ${unit})`:`over ${n} ${unit}`}\n${lines.join(' ')}\n\n`+(good.length?`Good: ${good.map(r=>r.c.label).join(', ')}\n`:'')+rows.map(r=>`${r.c.label}: ${Math.round(r.pts)}/${r.c.w}`).join('\n')+(effTips.length&&effOn?`\nRace efficiency: ${effTips.map(x=>x.h).join('; ')}`:'')+(rirOn()&&!testMode()&&lastRep&&lastRep.rir?`\nEstimated reps in reserve at the end: ${lastRep.rir.label}`:'')+(top.length?`\nNeeds improving: ${top.map(r=>`${r.c.label} (${r.worst.cue})`).join('; ')}`:'');
+  // progress against this client's previous sets of the same lift
+  if(cl){const prev=cl.history.filter(h=>h.ex===exKey);
+    if(prev.length){const last=prev[0],best=prev.reduce((m,h)=>h.score>m.score?h:m,prev[0]),d=total-last.score;
+      $('#progNote').innerHTML=`<b>${esc(cl.name)}’s progress:</b> last ${esc(ex.name.toLowerCase())} ${last.score} on ${esc(fmtD(last.date).split(' ').slice(0,2).join(' '))}, today ${total} (${d>0?'+':''}${d}). ${total>best.score?'New best!':`Best so far ${best.score}.`} Saved to their history.`}
+    else $('#progNote').innerHTML=`First ${esc(ex.name.toLowerCase())} set for <b>${esc(cl.name)}</b>. Saved to their history.`;
+    $('#progNote').hidden=false}
+  else{$('#progNote').innerHTML='Guest mode: this set isn’t saved. Add or pick a client on the home screen to track progress.';$('#progNote').hidden=false}
+  sessionRec={id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),date:new Date().toISOString(),ex:exKey,name:ex.name,score:total,n,unit,timed:timed?dur:0,passby:!!passby,rate:timed?rate:null,
+    rir:(rirOn()&&!testMode()&&lastRep&&lastRep.rir)?lastRep.rir.label:null,best:T[bi],worst:T[wi],top:top.map(r=>r.worst.cue),crit:rows.map(r=>[r.c.id,Math.round(r.avg*100)])};
+  summaryText=(cl?cl.name+' · ':'')+`${ex.name}: ${total}/100 ${timed?`(${dur} s timed set, ${n} ${unit})`:`over ${n} ${unit}`}\n${lines.join(' ')}\n\n`+(good.length?`Good: ${good.map(r=>r.c.label).join(', ')}\n`:'')+rows.map(r=>`${r.c.label}: ${Math.round(r.pts)}/${r.c.w}`).join('\n')+(effTips.length&&effOn?`\nRace efficiency: ${effTips.map(x=>x.h).join('; ')}`:'')+(rirOn()&&!testMode()&&lastRep&&lastRep.rir?`\nEstimated reps in reserve at the end: ${lastRep.rir.label}`:'')+(top.length?`\nNeeds improving: ${top.map(r=>`${r.c.label} (${r.worst.cue})`).join('; ')}`:'');
 }
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summaryText);$('#copy').textContent='Copied'}catch{$('#copy').textContent='Copy failed'}setTimeout(()=>$('#copy').textContent='Copy summary',1500)};
+renderClientBar();renderProps();
 }
 </script>
 </body>
