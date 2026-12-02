@@ -7,6 +7,8 @@
    ── Fields ──
    name, view        card title, and a filming tip (also shown while setting up)
    group, order      which tab it sits in ('gym' is the default, or 'hyrox') and its position in that tab
+   travel            true for stations that move across the floor (offers pass-by / follow filming)
+   still             on a check: only valid with a still phone (dropped in follow mode, weights rescaled)
    unit              what one "rep" is called on screen, e.g. 'strides' or 'strokes' (default 'reps')
    figure            stick figure for the card on a 100×100 grid:
                      lines = polylines of [x,y] points (first one is drawn red),
@@ -293,7 +295,7 @@ window.EXERCISES={
     fix:'Fast, powerful pull down and a smoother rise back up.',drill:'Rate-capped intervals.'}]},
 
  // ───────────── Hyrox stations (race order) ─────────────
- sledpush:{efficiency:m=>{const t=[];
+ sledpush:{travel:true,efficiency:m=>{const t=[];
    if(m.crit('low')<.8||m.crit('line')<.8)t.push({h:'Lower and longer',p:'A lower body angle with a straight line from head to driving heel sends your force forward into the sled instead of down into the floor. Same effort, more distance.'});
    if(m.crit('arms')<.8)t.push({h:'Stiffen the arms',p:'Bending arms soak up leg drive like a spring. Lock them or hold them firmly bent so every stride reaches the sled.'});
    if(m.crit('cadence')<.8)t.push({h:'Keep it moving',p:'Getting a stopped sled going again is the hardest part. Short, quick, continuous steps beat big strides with pauses.'});
@@ -335,7 +337,7 @@ window.EXERCISES={
    {id:'rhythm',label:'Rhythm',w:10,score:R=>lin(R.gap,1.0,2.0),val:R=>gapTxt(R,'pull'),cue:'Keep a steady hand-over-hand rhythm',
     fix:'Fast, even hand-over-hand keeps the sled moving instead of stalling between pulls.',drill:'Race-weight pulls with a metronome feel: one pull per second.'}]},
 
- bbj:{efficiency:m=>{const t=[];
+ bbj:{travel:true,efficiency:m=>{const t=[];
    if(m.crit('distance')<.8)t.push({h:'A slightly bigger jump saves reps',p:'Every extra bit of distance means fewer burpees over 80 m. Swing the arms hard and drive the hips, but keep the jump repeatable, not a max effort.'});
    if(m.crit('pace')<.8)t.push({h:'Smooth, not fast',p:'Step or jump the feet up to the hands, stand into the jump and land ready to drop straight into the next rep. No pause on the floor or after landing.'});
    if(m.crit('chest')<.8)t.push({h:'Avoid no-reps',p:'A no-rep costs you a whole extra burpee. Make chest contact every time.'});
@@ -346,7 +348,7 @@ window.EXERCISES={
   criteria:[
    {id:'chest',label:'Chest touches the floor',w:25,score:R=>lin(mn(plankFrames(R),'shWr'),.5,1.2),val:R=>mn(plankFrames(R),'shWr')<=.5?'chest reached the floor':'chest stayed off the floor',cue:'Chest all the way down',
     fix:'Chest to the floor on every rep, or the judge can no-rep it.',drill:'Controlled drop to the floor, then hands-and-feet pop-up; build speed once it’s automatic.'},
-   {id:'distance',label:'Jump distance',w:20,score:R=>lin(mx(R.after,'hipX')-mn(R.after,'hipX'),2,.6),val:R=>`travelled about ${(mx(R.after,'hipX')-mn(R.after,'hipX')).toFixed(1)} torso lengths`,cue:'Jump further forward',
+   {id:'distance',still:true,label:'Jump distance',w:20,score:R=>lin(mx(R.after,'hipX')-mn(R.after,'hipX'),2,.6),val:R=>`travelled about ${(mx(R.after,'hipX')-mn(R.after,'hipX')).toFixed(1)} torso lengths`,cue:'Jump further forward',
     fix:'A longer jump means fewer reps over the 80 m. Most athletes do best with a moderate, repeatable jump, not a max effort.',drill:'Broad jumps, 4 × 5, focusing on a repeatable distance and soft landing.'},
    {id:'extend',label:'Full extension in the jump',w:20,score:R=>lin(mx(R.after,'hip'),165,140),val:R=>`hips open to ${r0(mx(R.after,'hip'))}° in the jump`,cue:'Drive the hips through',
     fix:'Extend hips, knees and ankles together as you take off.',drill:'Kettlebell swings and box jumps for hip power.'},
@@ -355,7 +357,7 @@ window.EXERCISES={
    {id:'pace',label:'Pace',w:20,score:R=>lin(Number.isFinite(R.gap)?R.gap:durS(R),5,9),val:R=>Number.isFinite(R.gap)?`${R.gap.toFixed(1)} s per rep`:`${durS(R).toFixed(1)} s for the first rep`,cue:'Keep it moving',
     fix:'A steady 5–7 s per rep beats sprinting the first 10 and stopping later.',drill:'EMOM: 6–8 burpee broad jumps per minute for 6 minutes.'}]},
 
- farmers:{efficiency:m=>{const t=[];
+ farmers:{travel:true,efficiency:m=>{const t=[];
    if(m.crit('cadence')<.8)t.push({h:'Quicker, shorter steps',p:'Fast, short steps keep the bells still and get you to 200 m before your grip goes.'});
    if(m.crit('tall')<.8||m.crit('brace')<.8)t.push({h:'Stand tall and brace',p:'Leaning or swaying makes your trunk fight the bells every stride. Tall posture and a braced core make the same weight feel lighter.'});
    if(m.crit('arms')<.8||m.crit('sides')<.8)t.push({h:'Relax the arms',p:'Straight, relaxed arms with the bells by your sides save your biceps and grip for the lunges and wall balls.'});
@@ -375,7 +377,7 @@ window.EXERCISES={
    {id:'cadence',label:'Quick, short steps',w:20,score:R=>lin(R.gap,.9,1.5),val:R=>gapTxt(R,'stride'),cue:'Quicker, shorter steps',
     fix:'Fast, short steps keep the bells stable and get the 200 m done before your grip goes.',drill:'Race-weight carries, 4 × 50 m, holding a brisk rhythm.'}]},
 
- sandbaglunge:{efficiency:m=>{const t=[];
+ sandbaglunge:{travel:true,efficiency:m=>{const t=[];
    if(m.crit('pace')<.8)t.push({h:'Find a rhythm you can hold',p:'A steady, continuous rhythm with no pauses standing up is quicker over 100 m than fast bursts with rests.'});
    if(m.crit('stand')<.8||m.crit('touch')<.8)t.push({h:'No-reps cost the most time',p:'Every missed knee touch or half stand can mean repeating the rep. Full range at a steady pace beats rushing.'});
    if(m.crit('torso')<.8)t.push({h:'Bag high, chest up',p:'Keep the bag high on the upper back and the chest proud, so the legs work and the lower back doesn’t.'});

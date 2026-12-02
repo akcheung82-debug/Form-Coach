@@ -88,6 +88,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
 
   <section class="band"><div class="wrap">
     <div class="row">
+      <div id="filmWrap"><span class="lbl">Filming moving stations</span><div class="seg" id="filmSeg"><button data-v="pass">Pass-by (phone still)</button><button data-v="follow">Follow with camera</button></div></div>
       <div id="durWrap"><span class="lbl">Timed set</span><div class="seg" id="durSeg"><button data-v="30">30 s</button><button data-v="60">60 s</button></div></div>
       <div id="repWrap"><span class="lbl">Reps to record</span><div class="seg" id="repSeg"><button data-v="3">3</button><button data-v="5">5</button><button data-v="10">10</button></div></div>
       <div><span class="lbl">Source</span><div class="seg" id="srcSeg"><button data-v="live">Live camera</button><button data-v="file">Upload a video</button></div></div>
@@ -247,7 +248,7 @@ const figSvg=k=>{const fg=EX[k].figure||{lines:[],head:[50,20],floor:92},FIG={[k
 
 const $=s=>document.querySelector(s);
 const store={get(k,d){try{const v=localStorage.getItem('fc.'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('fc.'+k,JSON.stringify(v))}catch{}}};
-const S=Object.assign({src:'live',cam:'user',acc:'accurate',voice:'on',target:'5',tab:'gym',dur:'30',rec:'on'},store.get('settings',{}));
+const S=Object.assign({src:'live',cam:'user',acc:'accurate',voice:'on',target:'5',tab:'gym',dur:'30',rec:'on',film:'pass'},store.get('settings',{}));
 const VER='0.10.14',BASE=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}`;
 const MODELS={fast:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
   accurate:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'};
@@ -255,16 +256,16 @@ const BONES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23
 
 const video=$('#video'),cv=$('#cv'),g=cv.getContext('2d');
 let phase='cal',goAt=0,shown=0,actx=null;const beepLog=[];
-let timed=false,dur=30,endAt=null,warned=false,LM=null,run=false,stream=null,exKey='squat',ex=EX.squat,reps=[],det=null,cal=null,smooth=null,lastTs=0,mode='live',wake=null,lastRep=null;
+let passby=false,passStart=0,lastSeen=0,timed=false,dur=30,endAt=null,warned=false,LM=null,run=false,stream=null,exKey='squat',ex=EX.squat,reps=[],det=null,cal=null,smooth=null,lastTs=0,mode='live',wake=null,lastRep=null;
 
 function segInit(id,key){const el=$(id);const paint=()=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[key]));
   el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.v;store.set('settings',S);paint()});paint()}
-segInit('#srcSeg','src');segInit('#camSeg','cam');segInit('#accSeg','acc');segInit('#voiceSeg','voice');segInit('#repSeg','target');segInit('#durSeg','dur');segInit('#recSeg','rec');
+segInit('#srcSeg','src');segInit('#camSeg','cam');segInit('#accSeg','acc');segInit('#voiceSeg','voice');segInit('#repSeg','target');segInit('#durSeg','dur');segInit('#recSeg','rec');segInit('#filmSeg','film');
 
-const NOTES={gym:'Strength and conditioning lifts. Film side-on.',hyrox:'In race order. Timed sets: every stride, pull, stroke or rep in the time is scored.'};
+const NOTES={gym:'Strength and conditioning lifts. Film side-on.',hyrox:'In race order. Timed sets: every stride, pull, stroke or rep in the time is scored. Sled push, burpee broad jumps, farmers carry and sandbag lunges use the filming option: pass-by scores the athlete as they move through the shot.'};
 function renderGrid(){
   document.querySelectorAll('#tabSeg button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===S.tab));
-  $('#tabNote').textContent=NOTES[S.tab];$('#repWrap').hidden=S.tab==='hyrox';$('#durWrap').hidden=S.tab!=='hyrox';
+  $('#tabNote').textContent=NOTES[S.tab];$('#repWrap').hidden=S.tab==='hyrox';$('#durWrap').hidden=S.tab!=='hyrox';$('#filmWrap').hidden=S.tab!=='hyrox';
   $('#grid').innerHTML=Object.entries(EX).filter(([k,e])=>(e.group||'gym')===S.tab).sort((a,b)=>(a[1].order??99)-(b[1].order??99))
     .map(([k,e])=>`<button class="ex" data-k="${k}">${figSvg(k)}<b>${e.name}</b><span>${e.view}</span></button>`).join('');
 }
@@ -336,11 +337,17 @@ async function openCam(){
   $('#stage').classList.toggle('mirror',S.cam==='user');
 }
 
+function sessionEx(base){
+  if(!(base.travel&&S.film==='follow'))return base;
+  const cs=base.criteria.filter(c=>!c.still),sum=cs.reduce((a,c)=>a+c.w,0);let left=100;
+  return{...base,criteria:cs.map((c,i)=>{const w=i===cs.length-1?left:Math.round(c.w*100/sum);left-=w;return{...c,w}})}}
+const inFrame=L=>[0,11,12,23,24,27,28].every(i=>L[i]&&L[i].x>.02&&L[i].x<.98&&L[i].y>-.02&&L[i].y<1.02);
 async function start(m,file){
+  ex=sessionEx(EX[exKey]);passby=!!(ex.travel&&S.film==='pass');passStart=0;lastSeen=0;
   mode=m;reps=[];lastRep=null;cal=new Cal();det=new Reps(ex);smooth=null;
   phase='cal';shown=0;goAt=0;flash=null;lastP=null;$('#count').hidden=true;if(rec)stopRec(false);
-  timed=(ex.group==='hyrox');dur=+S.dur;endAt=null;warned=false;$('#hudTime').hidden=!timed;$('#hudTime').textContent=fmtT(dur);
-  $('#hudEx').textContent=ex.name;$('#hudReps').textContent=timed?'0':`0/${S.target}`;$('#hudUnit').textContent=ex.unit||'reps';$('#hudScore').textContent='–';$('#flip').hidden=m!=='live';
+  timed=(ex.group==='hyrox')&&!passby;dur=+S.dur;endAt=null;warned=false;$('#hudTime').hidden=!timed;$('#hudTime').textContent=fmtT(dur);
+  $('#hudEx').textContent=ex.name;$('#hudReps').textContent=(timed||passby)?'0':`0/${S.target}`;$('#hudUnit').textContent=ex.unit||'reps';$('#hudScore').textContent='–';$('#flip').hidden=m!=='live';
   screen('live');say('');
   try{
     if(m==='live'){
@@ -354,7 +361,9 @@ async function start(m,file){
     await loadModel();
     if(m==='file'){video.currentTime=0;video.playbackRate=.5;await video.play()}
     try{wake=await navigator.wakeLock?.request('screen')}catch{}
-    msg(`${ex.view}. Hold your start position…`);
+    if(passby){msg(`${ex.view}. Athlete starts out of shot and goes on GO.`);
+      if(m==='live'){phase='count';goAt=performance.now()+3000;shown=0;startRec()}else{phase='live';goAt=0;startRec()}}
+    else msg(`${ex.view}. Hold your start position…`);
     run=true;loop();
   }catch(e){stop();screen('home');showErr(e.message||String(e))}
 }
@@ -362,6 +371,11 @@ async function start(m,file){
 function loop(){if(!run)return;
   if(mode==='file'&&video.requestVideoFrameCallback)video.requestVideoFrameCallback(tick);else requestAnimationFrame(tick)}
 const fmtT=x=>{const c=Math.max(0,Math.ceil(x));return `${Math.floor(c/60)}:${String(c%60).padStart(2,'0')}`};
+function passCheck(t){
+  if(!passby||phase!=='live')return false;
+  if(passStart&&t-lastSeen>1200){msg(`Pass complete: ${reps.length} ${ex.unit||'reps'} scored. Opening your results…`,'good');say('Done');finish();return true}
+  if(!passStart&&!lastRep)msg('GO! Waiting for the athlete to come into shot…');
+  return false}
 function timeCheck(t){
   if(!timed||endAt==null)return false;
   const left=(endAt-t)/1000;$('#hudTime').textContent=fmtT(Math.max(0,left));
@@ -377,6 +391,7 @@ function tick(){
       const res=LM.obj.detectForVideo(video,ts);
       const t=mode==='file'?video.currentTime*1000:ts;
       countCheck(t);
+      if(passCheck(t))return;
       if(timeCheck(t))return;
       handle(res,t);
       if(rec)compose(t);
@@ -395,6 +410,15 @@ function handle(res,t){
   smooth=P;
   const f=features(P);draw(g,P,f);lastP=P;lastF=f;
   $('#hudAng').textContent=ex.show(f);
+  if(passby){
+    if(phase!=='live')return;
+    if(!inFrame(L)||f.vis<.5){if(det.state!=='top')det.reset();return}
+    if(!passStart){passStart=t;msg('Athlete in shot. Scoring…','good')}
+    lastSeen=t;
+    if(det.state==='top')cal.add(f);
+    const done=det.push(t,f);
+    if(done){const r=scoreRep(ex,done,ctxNow());r.at=t;onRep(r)}
+    return}
   if(f.vis<.5){msg('Turn side-on so your whole body is in shot');return}
   if(det.state==='top')cal.add(f);
   if(!timed&&reps.length>=+S.target)return;
@@ -465,13 +489,14 @@ function onRep(r){
   const cue=worst?worst.cue:'Great rep';
   msg(`Rep ${reps.length}: ${r.total}/100 · ${cue}`,r.total>=85?'good':r.total<65?'bad':'');
   flash={text:`Rep ${reps.length}: ${r.total}/100 · ${cue}`,col:r.total>=85?'rgba(31,157,85,.9)':r.total<65?'rgba(214,31,58,.9)':'rgba(0,0,0,.7)',until:r.at+2500};
-  if(!timed&&reps.length>=+S.target){msg(`Set complete: ${reps.length} ${ex.unit||'reps'}. Opening your results…`,'good');say(`${r.total}. ${cue}. Set complete.`);
+  if(!timed&&!passby&&reps.length>=+S.target){msg(`Set complete: ${reps.length} ${ex.unit||'reps'}. Opening your results…`,'good');say(`${r.total}. ${cue}. Set complete.`);
     if(mode==='file')video.pause();setTimeout(()=>{if(run)finish()},2200);return}
   say(`${r.total}. ${cue}`);
 }
 
 function stop(){run=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.pause();try{wake&&wake.release()}catch{}wake=null}
 function finish(){
+  if(passby&&passStart){timed=true;endAt=lastSeen;dur=Math.max(1,Math.round((lastSeen-passStart)/1000))}
   if(cal&&cal.n>=30){const r=cal.ratios();if(Object.values(r).every(Number.isFinite))store.set('ratios',r)}
   stop();results();renderProps();
   $('#vidWrap').hidden=true;stopRec(true).then(showVideo);
@@ -499,14 +524,14 @@ function results(){
   $('#ringV').style.stroke=col(total/100);
   $('#resGrade').textContent=total>=90?'Excellent':total>=75?'Solid':total>=60?'Needs work':'Fix the basics first';
   const unit=ex.unit||'reps',rate=Math.round(n*60/dur);
-  $('#resSub').textContent=timed?`${ex.name} · ${dur} s timed set · ${n} ${unit} (${rate} a minute)`:`${ex.name} · ${n} of ${target} ${unit}${n<target?' (stopped early)':''} · scored for your proportions`;
+  $('#resSub').textContent=timed?`${ex.name} · ${passby?`pass-by, ${dur} s in shot`:`${dur} s timed set`} · ${n} ${unit} (${rate} a minute)`:`${ex.name} · ${n} of ${target} ${unit}${n<target?' (stopped early)':''} · scored for your proportions`;
   const top=[...rows].sort((a,b)=>b.lost-a.lost).filter(r=>r.lost>=2.5).slice(0,3);
   $('#fixes').innerHTML=top.length?top.map((r,i)=>`<div class="fix"><h3>${i+1}. ${esc(r.worst.cue)} <span class="mut small" style="font-family:Inter">(+${Math.round(r.lost)} pts available)</span></h3><p class="small mut">${esc(r.c.label)} — worst on rep ${r.wi+1}: ${esc(r.worst.val)}</p><p>${esc(r.c.fix)}</p><p><b>Drill:</b> ${esc(r.c.drill)}</p></div>`).join('')
     :'<p>Nothing significant to fix — keep the form as the weight goes up.</p>';
   // overall verdict
   const T=reps.map(r=>r.total),bi=T.indexOf(Math.max(...T)),wi=T.indexOf(Math.min(...T)),spread=T[bi]-T[wi];
   const lines=[total>=90?'Excellent form across the set.':total>=75?'Solid form, with a couple of things to tidy up.':total>=60?'Form needs work. Fix the points below before adding weight.':'Form breaks down a lot. Lower the load and rebuild the movement pattern first.'];
-  if(timed)lines.push(`${n} ${unit} in ${dur} s, a rate of ${rate} a minute.`);
+  if(timed)lines.push(`${n} ${unit} in ${dur} s${passby?' in shot':''}, a rate of ${rate} a minute.`);
   if(top.length)lines.push(`The biggest gain is ${top[0].c.label.toLowerCase()}: “${top[0].worst.cue}”.`);
   if(n>=3)lines.push(spread<=8?'Very consistent from rep to rep.':spread<=18?'Fairly consistent from rep to rep.':`Inconsistent: scores ranged from ${T[wi]} to ${T[bi]}.`);
   if(n>=4){const h=Math.floor(n/2),a=Math.round(T.slice(0,h).reduce((x,y)=>x+y,0)/h),b=Math.round(T.slice(n-h).reduce((x,y)=>x+y,0)/h);
