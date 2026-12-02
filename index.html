@@ -70,6 +70,14 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
 .msg.good{background:#1f9d55e6}.msg.bad{background:#d61f3ae6}
 .bar{display:flex;gap:10px;padding:12px 12px max(12px,env(safe-area-inset-bottom));background:#0b0d10}
 .bar .btn{flex:1}.bar .ghost{flex:0 0 auto;color:#fff}
+@media (orientation:landscape) and (max-height:520px){
+  #live{flex-direction:row}
+  .bar{flex-direction:column;justify-content:flex-end;width:150px;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) 10px}
+  .bar .btn{flex:0 0 auto;min-height:52px}
+  .hud{padding:8px 12px 18px;padding-left:max(12px,env(safe-area-inset-left))}.hud .big{font-size:30px}
+  .msg{font-size:15px;padding:8px 12px;left:max(12px,env(safe-area-inset-left));bottom:8px}
+  .count{font-size:min(30vh,160px)}
+}
 /* results */
 .score{display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px;align-items:center}
 .ring{width:150px;height:150px}
@@ -134,7 +142,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
     <div class="panel">
       <h3>How to film</h3>
       <ol class="steps">
-        <li>Phone side-on to you, about hip height, 2–3 m away. Whole body in shot, head to feet. For left–right imbalances (hip shift, knee cave, uneven hips or bar), switch Camera view to Front or Back and face the phone square-on.</li>
+        <li>Portrait or landscape both work. Landscape suits moving stations and wide stances; portrait suits standing lifts. Phone side-on to you, about hip height, 2–3 m away. Whole body in shot, head to feet. For left–right imbalances (hip shift, knee cave, uneven hips or bar), switch Camera view to Front or Back and face the phone square-on.</li>
         <li>Stand still in your start position for a second — it measures your torso, thigh, shin and arm lengths.</li>
         <li>Do your reps. Each one is scored as you finish it, and after your chosen number of reps (3, 5 or 10) the results page opens automatically. For a 10RM test, the set runs until the athlete stops; results open 8 s after the last rep.</li>
       </ol>
@@ -517,7 +525,10 @@ function tick(){
   if(!run)return;
   try{
     if(video.readyState>=2&&video.videoWidth){
-      if(cv.width!==video.videoWidth){cv.width=video.videoWidth;cv.height=video.videoHeight}
+      if(cv.width!==video.videoWidth||cv.height!==video.videoHeight){
+        const rotated=cv.width>0&&run&&(cv.width>cv.height)!==(video.videoWidth>video.videoHeight);
+        cv.width=video.videoWidth;cv.height=video.videoHeight;smooth=null;lastP=null;
+        if(rotated){if(det&&det.state!=='top')det.reset();if(phase==='live'&&!passby)msg('Phone turned. Carrying on, that rep wasn’t counted.')}}
       const ts=Math.max(lastTs+1,performance.now());lastTs=ts;
       const res=LM.obj.detectForVideo(video,ts);
       const t=mode==='file'?video.currentTime*1000:ts;
@@ -576,10 +587,12 @@ function stopRec(keep=true){return new Promise(res=>{
   rec.onstop=()=>{const b=keep&&chunks.length?new Blob(chunks,{type:recType}):null;rec=null;chunks=[];res(b)};
   try{rec.stop()}catch{rec=null;res(null)}})}
 function compose(t){
-  const vw=video.videoWidth||cv.width||640,vh=video.videoHeight||cv.height||480,k=Math.min(1,1280/Math.max(vw,vh));
-  const W=Math.round(vw*k/2)*2,H=Math.round(vh*k/2)*2;if(rc.width!==W||rc.height!==H){rc.width=W;rc.height=H}
-  try{rg.drawImage(video,0,0,W,H)}catch{rg.fillStyle='#000';rg.fillRect(0,0,W,H)}
-  if(lastP&&lastF&&cv.width)draw(rg,lastP,lastF,W/cv.width);
+  const vw=video.videoWidth||cv.width||640,vh=video.videoHeight||cv.height||480;
+  if(!rec){const k0=Math.min(1,1280/Math.max(vw,vh)),W0=Math.round(vw*k0/2)*2,H0=Math.round(vh*k0/2)*2;if(rc.width!==W0||rc.height!==H0){rc.width=W0;rc.height=H0}}
+  const W=rc.width,H=rc.height,k=Math.min(W/vw,H/vh),dw=vw*k,dh=vh*k,ox=(W-dw)/2,oy=(H-dh)/2; // fixed frame; letterbox if the phone is turned mid-recording
+  rg.fillStyle='#000';rg.fillRect(0,0,W,H);
+  try{rg.drawImage(video,ox,oy,dw,dh)}catch{}
+  if(lastP&&lastF&&cv.width)draw(rg,lastP,lastF,dw/cv.width,ox,oy);
   const u=Math.max(W,H)/45,F=s=>`700 ${Math.round(s)}px "Barlow Condensed",Impact,sans-serif`;
   rg.fillStyle='rgba(0,0,0,.5)';rg.fillRect(0,0,W,u*3);rg.textBaseline='middle';
   rg.fillStyle='#fff';rg.font=F(u*1.7);rg.textAlign='left';rg.fillText(ex.name.toUpperCase(),u*.8,u*1.5);
@@ -605,9 +618,9 @@ $('#saveVid').onclick=async()=>{
   const a=document.createElement('a');a.href=recUrl;a.download=name;document.body.appendChild(a);a.click();a.remove();
   $('#vidNote').textContent='Saved to your Downloads.';
 };
-function draw(g,P,f,k=1){
+function draw(g,P,f,k=1,ox=0,oy=0){
   const lw=Math.max(3,g.canvas.width/180),act=new Set(f.front?[...Object.values(SIDE.l),...Object.values(SIDE.r)]:Object.values(SIDE[f.side]));
-  if(k!==1)P=P.map(p=>({x:p.x*k,y:p.y*k,v:p.v}));
+  if(k!==1||ox||oy)P=P.map(p=>({x:p.x*k+ox,y:p.y*k+oy,v:p.v}));
   g.lineCap='round';
   for(const[a,b]of BONES){if(P[a].v<.3||P[b].v<.3)continue;const on=act.has(a)&&act.has(b);
     g.strokeStyle=on?'#ff3b55':'rgba(255,255,255,.55)';g.lineWidth=on?lw*1.6:lw;g.beginPath();g.moveTo(P[a].x,P[a].y);g.lineTo(P[b].x,P[b].y);g.stroke()}
