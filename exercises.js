@@ -8,6 +8,7 @@
    name, view        card title, and a filming tip (also shown while setting up)
    group, order      which tab it sits in ('gym' is the default, or 'hyrox') and its position in that tab
    rir               false to switch off the reps-in-reserve estimate (conditioning moves)
+   front             optional front/back-view version of the lift (see the block at the end of this file)
    travel            true for stations that move across the floor (offers pass-by / follow filming)
    still             on a check: only valid with a still phone (dropped in follow mode, weights rescaled)
    unit              what one "rep" is called on screen, e.g. 'strides' or 'strokes' (default 'reps')
@@ -419,4 +420,52 @@ window.EXERCISES={
    {id:'rhythm',label:'Rhythm',w:20,score:R=>lin(R.gap,2.5,4),val:R=>gapTxt(R,'rep'),cue:'Catch straight into the next squat',
     fix:'Catch and absorb into the next squat in one motion. Short planned breaks beat long unplanned ones.',drill:'Race-style sets: 25 reps, 10 s rest, repeated 4 times.'}]},
 };
+
+// ───────────── Front / back view (left–right imbalances) ─────────────
+// Picked when Camera view is set to Front or Back. Each lift's `front` block replaces its side-view
+// signal and checks. Frame values: shift, hipTilt, shTilt, lean, wrTilt, valgL, valgR, hipH, shH, wrUp.
+// R.ctx.view is 'front' or 'back'; dev() compares against the athlete's own standing position.
+const X=window.EXERCISES;
+const dev=(R,k,b)=>Math.max(...R.F.map(f=>Math.abs(f[k]-(R.ctx[b]||0))));
+const sgn=(R,k,b)=>{let best=0;for(const f of R.F){const d=f[k]-(R.ctx[b]||0);if(Math.abs(d)>Math.abs(best))best=d}return best};
+const toward=(R,d)=>((d>0)===(R.ctx.view==='front'))?'left':'right';
+const lowSide=(R,d)=>toward(R,-d);
+const worstKnee=R=>{const L=mx(R.F,'valgL')-(R.ctx.fVL||0),Rr=mx(R.F,'valgR')-(R.ctx.fVR||0),front=R.ctx.view==='front';return L>=Rr?{v:L,side:front?'right':'left'}:{v:Rr,side:front?'left':'right'}};
+const FV={
+ shift:w=>({id:'shift',label:'Hips centred (no hip shift)',w,score:R=>lin(dev(R,'shift','fShift'),.08,.25),
+   val:R=>{const d=sgn(R,'shift','fShift');return Math.abs(d)<.05?'hips stayed centred':`hips shifted ${r0(Math.abs(d)*100)}% of hip width to the athlete’s ${toward(R,d)}`},
+   cue:R=>`Stay centred, you drift ${toward(R,sgn(R,'shift','fShift'))}`,
+   fix:'The hips drifting to one side, usually out of the bottom, means one side is doing more of the work. Common causes are a mobility difference (ankle or hip) or a strength difference between legs.',
+   drill:'Tempo goblet squats facing a mirror, split squats and single-leg work starting with the weaker side, plus ankle and hip mobility on the tighter side.'}),
+ knees:w=>({id:'knees',label:'Knees track over the toes',w,score:R=>lin(worstKnee(R).v,.08,.25),
+   val:R=>{const k=worstKnee(R);return k.v<.05?'both knees tracked well':`${k.side} knee caved in ${r0(k.v*100)}% of hip width`},
+   cue:R=>`Push the ${worstKnee(R).side} knee out`,
+   fix:'Knees should track in line with the feet. Caving in (valgus) often comes from weak or under-used glutes, tight ankles, or a stance that doesn’t suit the athlete.',
+   drill:'Mini-band squats (band above the knees), lateral band walks and side planks; try a slightly wider stance with toes a little more turned out.'}),
+ hips:w=>({id:'hips',label:'Hips level',w,score:R=>lin(dev(R,'hipTilt','fHip'),.08,.22),
+   val:R=>{const d=sgn(R,'hipTilt','fHip');return Math.abs(d)<.05?'hips stayed level':`${lowSide(R,d)} hip dropped ${r0(Math.abs(d)*100)}% of hip width`},
+   cue:'Keep the hips level',fix:'One hip dropping means the pelvis is tilting sideways, often a hip strength or mobility difference.',drill:'Single-leg RDLs, step-downs and Copenhagen planks; work the weaker side first.'}),
+ shoulders:w=>({id:'shoulders',label:'Shoulders level',w,score:R=>lin(dev(R,'shTilt','fSh'),.05,.14),
+   val:R=>{const d=sgn(R,'shTilt','fSh');return Math.abs(d)<.03?'shoulders stayed level':`${lowSide(R,d)} shoulder dropped ${r0(Math.abs(d)*100)}% of shoulder width`},
+   cue:'Keep the shoulders level',fix:'A dropping shoulder can mean the trunk is twisting or one side of the back is working harder.',drill:'Suitcase carries and single-arm rows on each side; brace before every rep.'}),
+ lean:w=>({id:'lean',label:'No side lean',w,score:R=>lin(dev(R,'lean','fLean'),3,10),
+   val:R=>{const d=sgn(R,'lean','fLean');return Math.abs(d)<2?'trunk stayed upright':`leaned ${r0(Math.abs(d))}° to the ${toward(R,d)}`},
+   cue:'Stay upright, no side lean',fix:'Leaning to one side shifts load off the weaker side.',drill:'Offset-loaded goblet squats or single-arm carries holding the weight on the side they lean away from.'}),
+ bar:w=>({id:'bar',label:'Bar level, arms even',w,score:R=>lin(dev(R,'wrTilt','fWr'),.05,.15),
+   val:R=>{const d=sgn(R,'wrTilt','fWr');return Math.abs(d)<.03?'hands stayed level':`${lowSide(R,d)} hand lower by ${r0(Math.abs(d)*100)}% of torso length`},
+   cue:'Press both arms evenly',fix:'One arm lagging usually means a strength or shoulder-mobility difference between sides.',drill:'Single-arm dumbbell presses starting with the weaker arm; check overhead mobility on the lagging side.'})
+};
+const tempoOf=k=>X[k].criteria.find(c=>c.id==='tempo');
+X.squat.front={view:'square-on, phone at hip height, 3 m away',signal:f=>f.hipH,enter:15,minRange:25,ecc:'down',show:f=>`Shift ${r0(f.shift*100)}%`,
+  criteria:[FV.shift(30),FV.knees(30),FV.hips(15),FV.lean(15),{...tempoOf('squat'),w:10}]};
+X.deadlift.front={view:'square-on, start standing',signal:f=>f.shH,enter:20,minRange:35,ecc:'down',show:f=>`Shift ${r0(f.shift*100)}%`,
+  criteria:[FV.shift(30),FV.hips(20),FV.shoulders(20),FV.knees(20),{...tempoOf('deadlift'),w:10}]};
+X.lunge.front={view:'square-on, split squat or static lunge',signal:f=>f.hipH,enter:12,minRange:18,ecc:'down',show:f=>`Lean ${r0(f.lean)}°`,
+  criteria:[FV.knees(35),FV.hips(25),FV.lean(25),{...tempoOf('lunge'),w:15}]};
+X.press.front={view:'square-on, whole body in shot',signal:f=>100-f.wrUp,enter:20,minRange:50,ecc:'up',show:f=>`Lean ${r0(f.lean)}°`,
+  criteria:[FV.bar(30),FV.lean(25),FV.shift(20),FV.shoulders(15),{...tempoOf('press'),w:10}]};
+X.kbswing.front={view:'square-on, whole body in shot',signal:f=>f.shH,enter:15,minRange:25,ecc:'down',show:f=>`Shift ${r0(f.shift*100)}%`,
+  criteria:[FV.shift(30),FV.hips(20),FV.shoulders(20),FV.knees(15),FV.lean(15)]};
+X.wallball.front={view:'square-on, facing the wall target behind the phone',signal:f=>f.hipH,enter:15,minRange:25,ecc:'down',show:f=>`Shift ${r0(f.shift*100)}%`,
+  criteria:[FV.shift(30),FV.knees(30),FV.hips(15),FV.lean(15),{...X.wallball.criteria.find(c=>c.id==='rhythm'),w:10}]};
 })();

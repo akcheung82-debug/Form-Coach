@@ -33,6 +33,7 @@ h1{font-size:clamp(40px,9vw,56px);letter-spacing:.5px}h2{font-size:28px;margin-b
 .lbl{font-size:14px;color:var(--mut);display:block;margin-bottom:6px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:12px;margin-top:16px}
 .ex{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 12px 14px;text-align:left;color:var(--ink);cursor:pointer;font:inherit;display:flex;flex-direction:column;gap:4px}
+.ex.dim{opacity:.5}
 .ex:active{transform:scale(.98)}.ex svg{width:100%;height:auto;aspect-ratio:1;display:block}
 .ex b{font:700 22px "Barlow Condensed",sans-serif}.ex span{font-size:13px;color:var(--mut);line-height:1.35}
 button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offset:2px}
@@ -115,6 +116,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
       <div><span class="lbl">Source</span><div class="seg" id="srcSeg"><button data-v="live">Live camera</button><button data-v="file">Upload a video</button></div></div>
       <div><span class="lbl">Camera</span><div class="seg" id="camSeg"><button data-v="user">Front</button><button data-v="environment">Back</button></div></div>
       <div><span class="lbl">Tracking</span><div class="seg" id="accSeg"><button data-v="fast">Fast</button><button data-v="accurate">Accurate</button></div></div>
+      <div><span class="lbl">Camera view</span><div class="seg" id="viewSeg"><button data-v="side">Side</button><button data-v="front">Front</button><button data-v="back">Back</button></div></div>
       <div><span class="lbl">Save video of the set</span><div class="seg" id="recSeg"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
       <div><span class="lbl">Spoken cues</span><div class="seg" id="voiceSeg"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
     </div>
@@ -129,7 +131,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
     <div class="panel">
       <h3>How to film</h3>
       <ol class="steps">
-        <li>Phone side-on to you, about hip height, 2–3 m away. Whole body in shot, head to feet.</li>
+        <li>Phone side-on to you, about hip height, 2–3 m away. Whole body in shot, head to feet. For left–right imbalances (hip shift, knee cave, uneven hips or bar), switch Camera view to Front or Back and face the phone square-on.</li>
         <li>Stand still in your start position for a second — it measures your torso, thigh, shin and arm lengths.</li>
         <li>Do your reps. Each one is scored as you finish it, and after your chosen number of reps (3, 5 or 10) the results page opens automatically. For a 10RM test, the set runs until the athlete stops; results open 8 s after the last rep.</li>
       </ol>
@@ -188,6 +190,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
       <div class="row" style="margin-top:10px"><button class="btn red" id="saveVid">Save video</button><span class="small mut" id="vidNote"></span></div>
     </section>
     <div class="panel" id="overall"></div>
+    <section id="lrWrap" hidden><h2 style="margin-top:28px">Left vs right</h2><div id="lr"></div></section>
     <section id="effortWrap" hidden><h2 style="margin-top:28px" id="effortH">Effort and reps in reserve</h2><div id="effort"></div></section>
     <section id="effWrap" hidden><h2 style="margin-top:28px">Race efficiency</h2><div id="eff"></div></section>
     <h2 style="margin-top:28px">What’s good</h2>
@@ -241,9 +244,24 @@ function features(P){
     seg:{torso,femur,tibia,arm:upper+fore}};
 }
 
+// front / back view: left–right symmetry. Sides are worked out from the picture, not the tracker's labels,
+// so a back view (where trackers sometimes swap left and right) still reads correctly.
+function featuresFront(P){
+  const pair=(a,b)=>P[a].x<=P[b].x?[P[a],P[b]]:[P[b],P[a]]; // [picture-left, picture-right]
+  const [hL,hR]=pair(23,24),[kL,kR]=pair(25,26),[aL,aR]=pair(27,28),[sL,sR]=pair(11,12),[wL,wR]=pair(15,16);
+  const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2}),H=mid(hL,hR),Sm=mid(sL,sR),A=mid(aL,aR),Wm=mid(wL,wR);
+  const torso=dist(Sm,H)||1,hipW=Math.max(hR.x-hL.x,torso*.25),shW=Math.max(sR.x-sL.x,torso*.4);
+  const ids=[11,12,23,24,25,26,27,28];
+  return{front:true,side:'l',vis:ids.reduce((s,i)=>s+fin(P[i].v,1),0)/ids.length,
+    hipH:(A.y-H.y)/torso*100,shH:(A.y-Sm.y)/torso*100,wrUp:(Sm.y-Wm.y)/torso*100,
+    shift:(H.x-A.x)/hipW,hipTilt:(hL.y-hR.y)/hipW,shTilt:(sL.y-sR.y)/shW,
+    lean:Math.atan2(Sm.x-H.x,H.y-Sm.y)*D,wrTilt:(wL.y-wR.y)/torso,
+    valgL:(kL.x-aL.x)/hipW,valgR:(aR.x-kR.x)/hipW, // knee moving inside its own ankle (knees should track over the feet)
+    seg:{torso,femur:NaN,tibia:NaN,arm:NaN},heel:NaN,heelB:NaN,neck:NaN,shFlex:NaN,hipY:NaN};
+}
 class Cal{
-  constructor(){this.b={torso:[],femur:[],tibia:[],arm:[],heel:[],heelB:[],neck:[],shFlex:[],hipY:[]};this.n=0}
-  add(f){for(const k of['torso','femur','tibia','arm'])this.b[k].push(f.seg[k]);for(const k of['heel','heelB','neck','shFlex','hipY'])this.b[k].push(f[k]);for(const k in this.b)if(this.b[k].length>90)this.b[k].shift();this.n++}
+  constructor(){this.b={torso:[],femur:[],tibia:[],arm:[],heel:[],heelB:[],neck:[],shFlex:[],hipY:[],shift:[],hipTilt:[],shTilt:[],lean:[],wrTilt:[],valgL:[],valgR:[]};this.n=0}
+  add(f){for(const k of['torso','femur','tibia','arm'])this.b[k].push(f.seg[k]);for(const k of['heel','heelB','neck','shFlex','hipY','shift','hipTilt','shTilt','lean','wrTilt','valgL','valgR'])this.b[k].push(f[k]);for(const k in this.b)if(this.b[k].length>90)this.b[k].shift();this.n++}
   get(k){return med(this.b[k])}
   ratios(){const t=this.get('torso');return{femur:this.get('femur')/t,tibia:this.get('tibia')/t,arm:this.get('arm')/t}}
 }
@@ -284,7 +302,10 @@ function scoreRep(ex,frames,ctx){
   let conc=NaN,vel=NaN;const lo=frames[b].s;
   if(ex.ecc==='down'){const seg=frames.slice(b),hi=Math.max(...seg.map(x=>x.s)),r2=hi-lo;if(r2>5){const t1=cross(seg,lo+.2*r2,true),t2=cross(seg,lo+.8*r2,true);conc=(t2-t1)/1000;vel=conc>.02?.6*r2/conc:NaN}}
   else{const seg=frames.slice(0,b+1),hi=Math.max(...seg.map(x=>x.s)),r2=hi-lo;if(r2>5){const t1=cross(seg,hi-.2*r2,false),t2=cross(seg,hi-.8*r2,false);conc=(t2-t1)/1000;vel=conc>.02?.6*r2/conc:NaN}}
-  return{total:Math.round(parts.reduce((a,p)=>a+p.pts,0)),parts,gap:frames.gap,conc,vel};
+  let lr=null;
+  if(F[0].front){const sg=(k,b)=>{let best=0;for(const f of F){const d=f[k]-(ctx[b]||0);if(Math.abs(d)>Math.abs(best))best=d}return best};
+    lr={shift:sg('shift','fShift'),hip:sg('hipTilt','fHip'),sh:sg('shTilt','fSh'),lean:sg('lean','fLean'),wr:sg('wrTilt','fWr'),valgL:Math.max(...F.map(f=>f.valgL))-(ctx.fVL||0),valgR:Math.max(...F.map(f=>f.valgR))-(ctx.fVR||0)}}
+  return{total:Math.round(parts.reduce((a,p)=>a+p.pts,0)),parts,gap:frames.gap,conc,vel,lr};
 }
 const EX=window.EXERCISES;
 //#LOGIC-END
@@ -295,7 +316,7 @@ const $=s=>document.querySelector(s);
 const col=v=>v>=.85?'var(--ok)':v>=.6?'var(--amb)':'var(--red)';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('fc.'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('fc.'+k,JSON.stringify(v))}catch{}}};
-const S=Object.assign({src:'live',cam:'user',acc:'accurate',voice:'on',target:'5',tab:'gym',dur:'30',rec:'on',film:'pass'},store.get('settings',{}));
+const S=Object.assign({src:'live',cam:'user',acc:'accurate',voice:'on',target:'5',tab:'gym',dur:'30',rec:'on',film:'pass',view:'side'},store.get('settings',{}));
 const VER='0.10.14',BASE=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}`;
 const MODELS={fast:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
   accurate:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'};
@@ -307,14 +328,14 @@ let passby=false,passStart=0,lastSeen=0,timed=false,dur=30,endAt=null,warned=fal
 
 function segInit(id,key){const el=$(id);const paint=()=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[key]));
   el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.v;store.set('settings',S);paint()});paint()}
-segInit('#srcSeg','src');segInit('#camSeg','cam');segInit('#accSeg','acc');segInit('#voiceSeg','voice');segInit('#repSeg','target');segInit('#durSeg','dur');segInit('#recSeg','rec');segInit('#filmSeg','film');
+segInit('#srcSeg','src');segInit('#camSeg','cam');segInit('#accSeg','acc');segInit('#voiceSeg','voice');segInit('#repSeg','target');segInit('#durSeg','dur');segInit('#recSeg','rec');segInit('#filmSeg','film');segInit('#viewSeg','view');$('#viewSeg').addEventListener('click',()=>setTimeout(renderGrid));
 
 const NOTES={gym:'Strength and conditioning lifts. Film side-on.',hyrox:'In race order. Timed sets: every stride, pull, stroke or rep in the time is scored. Sled push, burpee broad jumps, farmers carry and sandbag lunges use the filming option: pass-by scores the athlete as they move through the shot.'};
 function renderGrid(){
   document.querySelectorAll('#tabSeg button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===S.tab));
   $('#tabNote').textContent=NOTES[S.tab];$('#repWrap').hidden=S.tab==='hyrox';$('#durWrap').hidden=S.tab!=='hyrox';$('#filmWrap').hidden=S.tab!=='hyrox';
   $('#grid').innerHTML=Object.entries(EX).filter(([k,e])=>(e.group||'gym')===S.tab).sort((a,b)=>(a[1].order??99)-(b[1].order??99))
-    .map(([k,e])=>`<button class="ex" data-k="${k}">${figSvg(k)}<b>${e.name}</b><span>${e.view}</span></button>`).join('');
+    .map(([k,e])=>{const off=S.view!=='side'&&!e.front;return`<button class="ex${off?' dim':''}" data-k="${k}">${figSvg(k)}<b>${e.name}</b><span>${off?'Side view only':S.view!=='side'?`${S.view==='front'?'Front':'Back'} view: ${e.front.view}`:e.view}</span></button>`}).join('');
 }
 $('#tabSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.tab=b.dataset.v;store.set('settings',S);renderGrid()});
 renderGrid();
@@ -350,16 +371,16 @@ $('#openClient').onclick=()=>{if(client()){renderClient();screen('client')}};
 $('#cBack').onclick=()=>{renderClientBar();renderProps();screen('home')};
 function renderClient(){
   const c=client();if(!c)return;$('#cName').textContent=c.name;$('#cNotes').textContent=c.notes||'';$('#cMsg').innerHTML='';$('#editClient').hidden=true;
-  const by={};c.history.forEach(h=>{(by[h.ex]=by[h.ex]||[]).push(h)});
+  const by={};c.history.forEach(h=>{const key=h.ex+(h.view?'|'+h.view:'');(by[key]=by[key]||[]).push(h)});
   const keys=Object.keys(by).sort((a,b)=>by[b][0].date.localeCompare(by[a][0].date));
-  $('#cLifts').innerHTML=keys.length?keys.map(k=>{const H=by[k],last=H[0],best=H.reduce((m,h)=>h.score>m.score?h:m,H[0]),tr=H.slice(0,12).reverse(),cal=c.rir[k];
+  $('#cLifts').innerHTML=keys.length?keys.map(k=>{const H=by[k],last=H[0],best=H.reduce((m,h)=>h.score>m.score?h:m,H[0]),tr=H.slice(0,12).reverse(),ek=last.ex,cal=last.view?null:c.rir[ek];
     return`<div class="lift"><h3>${esc(last.name)}</h3><div class="nums"><div><b>${last.score}</b>last · ${esc(fmtD(last.date).split(' ').slice(0,2).join(' '))}</div><div><b>${best.score}</b>best</div><div><b>${H.length}</b>sets</div></div>
       <div class="trend" title="Last ${tr.length} sets, oldest first">${tr.map(h=>`<i style="height:${Math.max(6,Math.min(100,(h.score-40)/60*100))}%;background:${col(h.score/100)}"></i>`).join('')}</div>
       ${cal?`<p class="small mut" style="margin:0 0 8px">RIR calibrated ${esc(cal.date)}${cal.e1rm?` · est. 1RM ${cal.e1rm} kg, 10RM ${cal.e10} kg`:''}</p>`:''}
-      ${EX[k]?`<button class="btn ghost" data-film="${esc(k)}">Film ${esc(last.name)}</button>`:''}</div>`}).join(''):'<p class="mut">No sets yet. Pick a lift on the home screen with this client selected.</p>';
-  $('#cSessions').innerHTML=c.history.slice(0,60).map(h=>`<div class="sess"><div><b>${esc(h.name)}</b><div class="small mut">${esc(fmtD(h.date))} · ${h.n} ${esc(h.unit)}${h.timed?` in ${h.timed} s`:''}${h.rir?` · RIR ${esc(h.rir)} at end`:''}${h.test?` · 10RM test${h.test.kg?` @ ${h.test.kg} kg`:''}`:''}${h.top&&h.top.length?`<br>Fix: ${esc(h.top.join('; '))}`:''}</div></div><div class="sc" style="color:${col(h.score/100)}">${h.score}</div><button class="del" data-del="${esc(h.id)}" aria-label="Delete set">✕</button></div>`).join('')||'';
+      ${EX[ek]?`<button class="btn ghost" data-film="${esc(ek)}" data-view="${esc(last.view||'side')}">Film ${esc(last.name)}</button>`:''}${last.lr?`<p class="small" style="margin:8px 0 0;color:var(--red)">${esc(last.lr.join('; '))}</p>`:''}</div>`}).join(''):'<p class="mut">No sets yet. Pick a lift on the home screen with this client selected.</p>';
+  $('#cSessions').innerHTML=c.history.slice(0,60).map(h=>`<div class="sess"><div><b>${esc(h.name)}</b><div class="small mut">${esc(fmtD(h.date))} · ${h.n} ${esc(h.unit)}${h.timed?` in ${h.timed} s`:''}${h.rir?` · RIR ${esc(h.rir)} at end`:''}${h.test?` · 10RM test${h.test.kg?` @ ${h.test.kg} kg`:''}`:''}${h.top&&h.top.length?`<br>Fix: ${esc(h.top.join('; '))}`:''}${h.lr?`<br><span style="color:var(--red)">${esc(h.lr.join('; '))}</span>`:''}</div></div><div class="sc" style="color:${col(h.score/100)}">${h.score}</div><button class="del" data-del="${esc(h.id)}" aria-label="Delete set">✕</button></div>`).join('')||'';
 }
-$('#cLifts').onclick=e=>{const b=e.target.closest('[data-film]');if(!b)return;const k=b.dataset.film;S.tab=EX[k].group||'gym';store.set('settings',S);renderGrid();screen('home');pick(k)};
+$('#cLifts').onclick=e=>{const b=e.target.closest('[data-film]');if(!b)return;const k=b.dataset.film;S.view=b.dataset.view||'side';segInit('#viewSeg','view');S.tab=EX[k].group||'gym';store.set('settings',S);renderGrid();screen('home');pick(k)};
 $('#cSessions').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;
   if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Sure?';b.style.color='var(--red)';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='✕';b.style.color=''}},3000);return}
   const c=client();c.history=c.history.filter(h=>h.id!==b.dataset.del);saveDB();renderClient()};
@@ -444,6 +465,7 @@ async function openCam(){
 }
 
 function sessionEx(base){
+  if(S.view!=='side'&&base.front)return{...base,...base.front,view:base.front.view,viewMode:S.view,front:undefined};
   if(!(base.travel&&S.film==='follow'))return base;
   const cs=base.criteria.filter(c=>!c.still),sum=cs.reduce((a,c)=>a+c.w,0);let left=100;
   return{...base,criteria:cs.map((c,i)=>{const w=i===cs.length-1?left:Math.round(c.w*100/sum);left-=w;return{...c,w}})}}
@@ -453,7 +475,7 @@ async function start(m,file){
   mode=m;reps=[];lastRep=null;cal=new Cal();det=new Reps(ex);smooth=null;
   phase='cal';shown=0;goAt=0;flash=null;lastP=null;$('#count').hidden=true;if(rec)stopRec(false);
   timed=(ex.group==='hyrox')&&!passby;dur=+S.dur;endAt=null;warned=false;$('#hudTime').hidden=!timed;$('#hudTime').textContent=fmtT(dur);
-  $('#hudEx').textContent=ex.name;$('#hudAng').textContent=client()?client().name:'Guest';$('#hudReps').textContent=(timed||passby||S.target==='test')?'0':`0/${S.target}`;$('#hudUnit').textContent=ex.unit||'reps';$('#hudScore').textContent='–';$('#flip').hidden=m!=='live';
+  $('#hudEx').textContent=ex.name+(ex.viewMode?` · ${ex.viewMode}`:'');$('#hudAng').textContent=client()?client().name:'Guest';$('#hudReps').textContent=(timed||passby||S.target==='test')?'0':`0/${S.target}`;$('#hudUnit').textContent=ex.unit||'reps';$('#hudScore').textContent='–';$('#flip').hidden=m!=='live';
   screen('live');say('');
   try{
     if(m==='live'){
@@ -515,7 +537,7 @@ function handle(res,t){
   let P=L.map(p=>({x:p.x*Wd,y:p.y*Ht,v:fin(p.visibility,1)}));
   if(smooth&&smooth.length===P.length)P=P.map((p,i)=>({x:smooth[i].x+.6*(p.x-smooth[i].x),y:smooth[i].y+.6*(p.y-smooth[i].y),v:p.v}));
   smooth=P;
-  const f=features(P);draw(g,P,f);lastP=P;lastF=f;
+  const f=ex.viewMode?featuresFront(P):features(P);draw(g,P,f);lastP=P;lastF=f;
   $('#hudAng').textContent=ex.show(f);
   if(passby){
     if(phase!=='live')return;
@@ -526,7 +548,7 @@ function handle(res,t){
     const done=det.push(t,f);
     if(done){const r=scoreRep(ex,done,ctxNow());r.at=t;onRep(r)}
     return}
-  if(f.vis<.5){msg('Turn side-on so your whole body is in shot');return}
+  if(f.vis<.5){msg(ex.viewMode?`Stand square-on (${ex.viewMode==='front'?'facing the phone':'back to the phone'}) with your whole body in shot`:'Turn side-on so your whole body is in shot');return}
   if(det.state==='top')cal.add(f);
   if(!timed&&reps.length>=+S.target)return;
   if(cal.n<15){msg(timed?`Hold still in your start position. The ${dur} s timer starts once you’re measured…`:'Hold still in your start position — measuring you…');return}
@@ -536,7 +558,7 @@ function handle(res,t){
   if(done){const r=scoreRep(ex,done,ctxNow());r.at=t;onRep(r)}
 }
 function ratiosNow(){return cal&&cal.n>=15&&Number.isFinite(cal.ratios().femur)?cal.ratios():(getRatios()||TYPICAL)}
-function ctxNow(){const r=ratiosNow();return{allow:squatAllow(r),allowL:lungeAllow(r),heel:fin(cal.get('heel'),0),heelB:fin(cal.get('heelB'),0),neck:fin(cal.get('neck'),170),shFlex:fin(cal.get('shFlex'),15),hipY:fin(cal.get('hipY'),NaN)}}
+function ctxNow(){const r=ratiosNow();return{allow:squatAllow(r),allowL:lungeAllow(r),heel:fin(cal.get('heel'),0),heelB:fin(cal.get('heelB'),0),neck:fin(cal.get('neck'),170),shFlex:fin(cal.get('shFlex'),15),hipY:fin(cal.get('hipY'),NaN),view:ex.viewMode||'side',fShift:fin(cal.get('shift'),0),fHip:fin(cal.get('hipTilt'),0),fSh:fin(cal.get('shTilt'),0),fLean:fin(cal.get('lean'),0),fWr:fin(cal.get('wrTilt'),0),fVL:fin(cal.get('valgL'),0),fVR:fin(cal.get('valgR'),0)}}
 
 // ── recording the set with the overlay burned in ──
 const rc=document.createElement('canvas'),rg=rc.getContext('2d');
@@ -581,7 +603,7 @@ $('#saveVid').onclick=async()=>{
   $('#vidNote').textContent='Saved to your Downloads.';
 };
 function draw(g,P,f,k=1){
-  const lw=Math.max(3,g.canvas.width/180),act=new Set(Object.values(SIDE[f.side]));
+  const lw=Math.max(3,g.canvas.width/180),act=new Set(f.front?[...Object.values(SIDE.l),...Object.values(SIDE.r)]:Object.values(SIDE[f.side]));
   if(k!==1)P=P.map(p=>({x:p.x*k,y:p.y*k,v:p.v}));
   g.lineCap='round';
   for(const[a,b]of BONES){if(P[a].v<.3||P[b].v<.3)continue;const on=act.has(a)&&act.has(b);
@@ -635,7 +657,35 @@ $('#flip').onclick=async()=>{S.cam=S.cam==='user'?'environment':'user';store.set
 $('#again').onclick=()=>pick(exKey);
 $('#home2').onclick=()=>{renderClientBar();screen('home')};
 
-let summaryText='',testAns=null,sessionRec=null;
+let summaryText='',testAns=null,sessionRec=null,lrLines=[];
+function renderLR(){
+  lrLines=[];const L=reps.map(r=>r.lr).filter(Boolean),w=$('#lrWrap');w.hidden=!(ex.viewMode&&L.length);if(w.hidden)return;
+  const front=ex.viewMode==='front',n=L.length;
+  const toward=d=>((d>0)===front)?'left':'right';            // picture-right is the athlete's left when they face the phone
+  const lower=d=>toward(-d);                                     // tilt > 0 means the picture-left side is lower
+  const kneeSide={L:front?'right':'left',R:front?'left':'right'}; // which of the athlete's knees is on the picture's left/right
+  const pct=x=>Math.round(Math.abs(x)*100);
+  function pattern(label,vals,thr,dirFn,unit,fmt){
+    const hits=vals.filter(v=>Math.abs(v)>=thr),cnt={left:0,right:0};hits.forEach(v=>cnt[dirFn(v)]++);
+    const side=cnt.left>=cnt.right?'left':'right',k=cnt[side],avg=hits.length?hits.reduce((a,v)=>a+Math.abs(v),0)/hits.length:0;
+    const strong=k>=Math.max(2,Math.ceil(n*.6));
+    const txt=!hits.length?'Even on both sides.':`${unit.replace('{side}',side)} on ${k} of ${n} rep${n>1?'s':''} (average ${fmt(avg)}).`+(cnt.left&&cnt.right?` The other way on ${Math.min(cnt.left,cnt.right)}.`:'');
+    if(strong)lrLines.push(`${label}: ${unit.replace('{side}',side)} on ${k} of ${n} reps`);
+    return`<div class="crit"><div><b>${label}</b><div class="small mut">${esc(txt)}</div></div><div class="pts" style="color:${strong?'var(--red)':hits.length?'var(--amb)':'var(--ok)'}">${strong?'Pattern':hits.length?'Mixed':'Even'}</div></div>`}
+  const kneeAvg=k=>L.reduce((a,x)=>a+Math.max(0,x[k]),0)/n,aL=kneeAvg(kneeSide.L==='left'?'valgL':'valgR'),aR=kneeAvg(kneeSide.L==='left'?'valgR':'valgL');
+  const bar=(lab,v)=>`<div class="spd"><span>${lab}</span><div class="b"><i style="width:${Math.min(100,v*300)}%;background:${v>=.18?'var(--red)':v>=.08?'var(--amb)':'var(--ok)'}"></i></div><span>${pct(v)}%</span></div>`;
+  let html=`<p style="margin:0 0 6px">Measured from the ${front?'front':'back'}. “Left” and “right” are the athlete’s own sides.</p>`;
+  html+=pattern('Hip shift',L.map(x=>x.shift),.08,toward,'Hips shifted to the {side}',v=>`${pct(v)}% of hip width`);
+  html+=`<div class="crit"><div style="grid-column:1/-1"><b>Knee cave</b><div class="small mut">How far each knee moves inside its own foot, compared with standing, as % of hip width.</div>${bar('Left',aL)}${bar('Right',aR)}</div></div>`;
+  if(Math.max(aL,aR)>=.08&&Math.abs(aL-aR)>=.06)lrLines.push(`Knee cave: worse on the ${aL>aR?'left':'right'} knee`);
+  html+=pattern('Hip drop',L.map(x=>x.hip),.08,lower,'{side} hip dropped lower',v=>`${pct(v)}% of hip width`);
+  html+=pattern('Shoulder drop',L.map(x=>x.sh),.05,lower,'{side} shoulder dropped lower',v=>`${pct(v)}% of shoulder width`);
+  html+=pattern('Side lean',L.map(x=>x.lean),4,toward,'Leaned to the {side}',v=>`${Math.round(v)}°`);
+  if(ex.criteria.some(c=>c.id==='bar'))html+=pattern('Uneven bar',L.map(x=>x.wr),.05,lower,'{side} hand lower',v=>`${pct(v)}% of torso length`);
+  html+=lrLines.length?`<div class="fix" style="margin-top:16px"><h3>One-sided pattern found</h3><p>${esc(lrLines.join('. '))}.</p><p>A repeated pattern to one side usually points to a difference between sides in mobility (ankle, hip or thoracic) or strength, or an old injury. Check those, then use single-side work starting on the weaker side: split squats, single-leg RDLs, offset-loaded goblet squats or single-arm presses. Re-film from the ${front?'front':'back'} in 2–3 weeks to see if it’s evening out.</p></div>`
+    :'<p class="note">No consistent one-sided pattern in this set.</p>';
+  $('#lr').innerHTML=html;
+}
 function renderEffort(){
   const wrap=$('#effortWrap'),e=rirOn()?vlNow(reps):null;wrap.hidden=!e;if(!e)return;
   const isTest=testMode(),prof=profiles()[exKey],n=reps.length;
@@ -702,6 +752,7 @@ function results(){
   $('#overall').innerHTML=`<h3>Overall form</h3><p style="margin:6px 0 0">${lines.map(esc).join(' ')}</p><div class="stats"><div><b>${total}</b><span>average</span></div><div><b>${T[bi]}</b><span>best · rep ${bi+1}</span></div><div><b>${T[wi]}</b><span>worst · rep ${wi+1}</span></div></div>`;
   // effort / reps in reserve (gym lifts)
   renderEffort();
+  renderLR();
   // race efficiency (Hyrox stations)
   const effOn=ex.group==='hyrox'&&typeof ex.efficiency==='function';$('#effWrap').hidden=!effOn;let effTips=[];
   if(effOn){
@@ -721,15 +772,15 @@ function results(){
   $('#crits').innerHTML=rows.map(r=>`<div class="crit"><div><b>${esc(r.c.label)}</b><div class="small mut">${esc(r.worst.val)}</div></div><div class="pts">${Math.round(r.pts)}/${r.c.w}</div><div class="meter"><i style="width:${Math.round(r.avg*100)}%;background:${col(r.avg)}"></i></div></div>`).join('');
   $('#chips').innerHTML=reps.map((r,i)=>`<span class="chip" style="background:${col(r.total/100)}"><small>Rep ${i+1}</small>${r.total}</span>`).join('');
   // progress against this client's previous sets of the same lift
-  if(cl){const prev=cl.history.filter(h=>h.ex===exKey);
+  if(cl){const prev=cl.history.filter(h=>h.ex===exKey&&(h.view||null)===(ex.viewMode||null));
     if(prev.length){const last=prev[0],best=prev.reduce((m,h)=>h.score>m.score?h:m,prev[0]),d=total-last.score;
       $('#progNote').innerHTML=`<b>${esc(cl.name)}’s progress:</b> last ${esc(ex.name.toLowerCase())} ${last.score} on ${esc(fmtD(last.date).split(' ').slice(0,2).join(' '))}, today ${total} (${d>0?'+':''}${d}). ${total>best.score?'New best!':`Best so far ${best.score}.`} Saved to their history.`}
     else $('#progNote').innerHTML=`First ${esc(ex.name.toLowerCase())} set for <b>${esc(cl.name)}</b>. Saved to their history.`;
     $('#progNote').hidden=false}
   else{$('#progNote').innerHTML='Guest mode: this set isn’t saved. Add or pick a client on the home screen to track progress.';$('#progNote').hidden=false}
-  sessionRec={id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),date:new Date().toISOString(),ex:exKey,name:ex.name,score:total,n,unit,timed:timed?dur:0,passby:!!passby,rate:timed?rate:null,
+  sessionRec={id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),date:new Date().toISOString(),ex:exKey,view:ex.viewMode||null,lr:lrLines.length?lrLines:null,name:ex.name+(ex.viewMode?` (${ex.viewMode} view)`:''),score:total,n,unit,timed:timed?dur:0,passby:!!passby,rate:timed?rate:null,
     rir:(rirOn()&&!testMode()&&lastRep&&lastRep.rir)?lastRep.rir.label:null,best:T[bi],worst:T[wi],top:top.map(r=>r.worst.cue),crit:rows.map(r=>[r.c.id,Math.round(r.avg*100)])};
-  summaryText=(cl?cl.name+' · ':'')+`${ex.name}: ${total}/100 ${timed?`(${dur} s timed set, ${n} ${unit})`:`over ${n} ${unit}`}\n${lines.join(' ')}\n\n`+(good.length?`Good: ${good.map(r=>r.c.label).join(', ')}\n`:'')+rows.map(r=>`${r.c.label}: ${Math.round(r.pts)}/${r.c.w}`).join('\n')+(effTips.length&&effOn?`\nRace efficiency: ${effTips.map(x=>x.h).join('; ')}`:'')+(rirOn()&&!testMode()&&lastRep&&lastRep.rir?`\nEstimated reps in reserve at the end: ${lastRep.rir.label}`:'')+(top.length?`\nNeeds improving: ${top.map(r=>`${r.c.label} (${r.worst.cue})`).join('; ')}`:'');
+  summaryText=(cl?cl.name+' · ':'')+`${ex.name}: ${total}/100 ${timed?`(${dur} s timed set, ${n} ${unit})`:`over ${n} ${unit}`}\n${lines.join(' ')}\n\n`+(good.length?`Good: ${good.map(r=>r.c.label).join(', ')}\n`:'')+rows.map(r=>`${r.c.label}: ${Math.round(r.pts)}/${r.c.w}`).join('\n')+(effTips.length&&effOn?`\nRace efficiency: ${effTips.map(x=>x.h).join('; ')}`:'')+(rirOn()&&!testMode()&&lastRep&&lastRep.rir?`\nEstimated reps in reserve at the end: ${lastRep.rir.label}`:'')+(lrLines.length?`\nLeft vs right: ${lrLines.join('; ')}`:'')+(top.length?`\nNeeds improving: ${top.map(r=>`${r.c.label} (${r.worst.cue})`).join('; ')}`:'');
 }
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summaryText);$('#copy').textContent='Copied'}catch{$('#copy').textContent='Copy failed'}setTimeout(()=>$('#copy').textContent='Copy summary',1500)};
 renderClientBar();renderProps();
