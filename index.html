@@ -67,6 +67,12 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
 .crit .pts{font:700 20px "Barlow Condensed",sans-serif;white-space:nowrap}
 .fix{border-left:4px solid var(--red);padding:10px 0 10px 14px;margin:14px 0}
 #playback{display:block;width:100%;max-height:70vh;background:#000;border-radius:14px}
+.spd{display:grid;grid-template-columns:52px minmax(0,1fr) 58px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+.spd .b{height:14px;background:var(--line);border-radius:7px;overflow:hidden}.spd .b i{display:block;height:100%;border-radius:7px}
+.spd span:last-child{text-align:right;white-space:nowrap}
+.ask{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.ask button[aria-pressed=true]{background:var(--red);color:#fff;border-color:var(--red)}
+.kg{display:flex;gap:8px;align-items:center;margin:10px 0}.kg input{font:16px Inter,sans-serif;width:110px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.est{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.est div{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.est b{display:block;font:700 28px "Barlow Condensed",sans-serif}.est span{font-size:13px;color:var(--mut)}
 .fix.eff{border-left-color:#e0a100}
 .fix h3{margin-bottom:4px}.fix p{margin:6px 0}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}.stats div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.stats b{display:block;font:700 30px "Barlow Condensed",sans-serif;line-height:1.1}.stats span{font-size:13px;color:var(--mut)}
@@ -90,7 +96,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
     <div class="row">
       <div id="filmWrap"><span class="lbl">Filming moving stations</span><div class="seg" id="filmSeg"><button data-v="pass">Pass-by (phone still)</button><button data-v="follow">Follow with camera</button></div></div>
       <div id="durWrap"><span class="lbl">Timed set</span><div class="seg" id="durSeg"><button data-v="30">30 s</button><button data-v="60">60 s</button></div></div>
-      <div id="repWrap"><span class="lbl">Reps to record</span><div class="seg" id="repSeg"><button data-v="3">3</button><button data-v="5">5</button><button data-v="10">10</button></div></div>
+      <div id="repWrap"><span class="lbl">Reps to record</span><div class="seg" id="repSeg"><button data-v="3">3</button><button data-v="5">5</button><button data-v="10">10</button><button data-v="test">10RM test</button></div></div>
       <div><span class="lbl">Source</span><div class="seg" id="srcSeg"><button data-v="live">Live camera</button><button data-v="file">Upload a video</button></div></div>
       <div><span class="lbl">Camera</span><div class="seg" id="camSeg"><button data-v="user">Front</button><button data-v="environment">Back</button></div></div>
       <div><span class="lbl">Tracking</span><div class="seg" id="accSeg"><button data-v="fast">Fast</button><button data-v="accurate">Accurate</button></div></div>
@@ -110,7 +116,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
       <ol class="steps">
         <li>Phone side-on to you, about hip height, 2–3 m away. Whole body in shot, head to feet.</li>
         <li>Stand still in your start position for a second — it measures your torso, thigh, shin and arm lengths.</li>
-        <li>Do your reps. Each one is scored as you finish it, and after your chosen number of reps (3, 5 or 10) the results page opens automatically.</li>
+        <li>Do your reps. Each one is scored as you finish it, and after your chosen number of reps (3, 5 or 10) the results page opens automatically. For a 10RM test, the set runs until the athlete stops; results open 8 s after the last rep.</li>
       </ol>
       <p class="small mut">Scores come from a 2D camera estimate of 33 body points — great for depth, angles, bar path and tempo, but it can't see spinal rounding or knee cave from the side. Use it alongside a coach's eye, not instead of it.</p>
     </div>
@@ -150,6 +156,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
       <div class="row" style="margin-top:10px"><button class="btn red" id="saveVid">Save video</button><span class="small mut" id="vidNote"></span></div>
     </section>
     <div class="panel" id="overall"></div>
+    <section id="effortWrap" hidden><h2 style="margin-top:28px" id="effortH">Effort and reps in reserve</h2><div id="effort"></div></section>
     <section id="effWrap" hidden><h2 style="margin-top:28px">Race efficiency</h2><div id="eff"></div></section>
     <h2 style="margin-top:28px">What’s good</h2>
     <ul class="good" id="good"></ul>
@@ -239,7 +246,13 @@ function scoreRep(ex,frames,ctx){
   const F=frames.map(x=>x.f);
   const R={F,T:frames.map(x=>x.t),b,ecc,gap:frames.gap,bf:F[b],after:F.slice(b),ctx};
   const parts=ex.criteria.map(c=>{const sc=clamp(fin(c.score(R),1),0,1);return{sc,pts:c.w*sc,val:c.val(R),cue:typeof c.cue==='function'?c.cue(R):c.cue}});
-  return{total:Math.round(parts.reduce((a,p)=>a+p.pts,0)),parts,gap:frames.gap};
+  // concentric (lifting) phase speed, in degrees of the rep signal per second
+  // measured over the middle 20–80% of the lifting range, with crossing times interpolated between frames
+  const cross=(seg,level,rising)=>{for(let i=1;i<seg.length;i++){const a=seg[i-1],c=seg[i];if(rising?(a.s<level&&c.s>=level):(a.s>level&&c.s<=level)){const u=(level-a.s)/((c.s-a.s)||1);return a.t+u*(c.t-a.t)}}return NaN};
+  let conc=NaN,vel=NaN;const lo=frames[b].s;
+  if(ex.ecc==='down'){const seg=frames.slice(b),hi=Math.max(...seg.map(x=>x.s)),r2=hi-lo;if(r2>5){const t1=cross(seg,lo+.2*r2,true),t2=cross(seg,lo+.8*r2,true);conc=(t2-t1)/1000;vel=conc>.02?.6*r2/conc:NaN}}
+  else{const seg=frames.slice(0,b+1),hi=Math.max(...seg.map(x=>x.s)),r2=hi-lo;if(r2>5){const t1=cross(seg,hi-.2*r2,false),t2=cross(seg,hi-.8*r2,false);conc=(t2-t1)/1000;vel=conc>.02?.6*r2/conc:NaN}}
+  return{total:Math.round(parts.reduce((a,p)=>a+p.pts,0)),parts,gap:frames.gap,conc,vel};
 }
 const EX=window.EXERCISES;
 //#LOGIC-END
@@ -347,7 +360,7 @@ async function start(m,file){
   mode=m;reps=[];lastRep=null;cal=new Cal();det=new Reps(ex);smooth=null;
   phase='cal';shown=0;goAt=0;flash=null;lastP=null;$('#count').hidden=true;if(rec)stopRec(false);
   timed=(ex.group==='hyrox')&&!passby;dur=+S.dur;endAt=null;warned=false;$('#hudTime').hidden=!timed;$('#hudTime').textContent=fmtT(dur);
-  $('#hudEx').textContent=ex.name;$('#hudReps').textContent=(timed||passby)?'0':`0/${S.target}`;$('#hudUnit').textContent=ex.unit||'reps';$('#hudScore').textContent='–';$('#flip').hidden=m!=='live';
+  $('#hudEx').textContent=ex.name;$('#hudReps').textContent=(timed||passby||S.target==='test')?'0':`0/${S.target}`;$('#hudUnit').textContent=ex.unit||'reps';$('#hudScore').textContent='–';$('#flip').hidden=m!=='live';
   screen('live');say('');
   try{
     if(m==='live'){
@@ -392,6 +405,7 @@ function tick(){
       const t=mode==='file'?video.currentTime*1000:ts;
       countCheck(t);
       if(passCheck(t))return;
+      if(testCheck(t))return;
       if(timeCheck(t))return;
       handle(res,t);
       if(rec)compose(t);
@@ -451,7 +465,7 @@ function compose(t){
   const u=Math.max(W,H)/45,F=s=>`700 ${Math.round(s)}px "Barlow Condensed",Impact,sans-serif`;
   rg.fillStyle='rgba(0,0,0,.5)';rg.fillRect(0,0,W,u*3);rg.textBaseline='middle';
   rg.fillStyle='#fff';rg.font=F(u*1.7);rg.textAlign='left';rg.fillText(ex.name.toUpperCase(),u*.8,u*1.5);
-  rg.textAlign='right';const right=(timed&&endAt!=null?fmtT(Math.max(0,(endAt-t)/1000))+'   ':'')+(timed?`${reps.length} ${ex.unit||'reps'}`:`${reps.length}/${S.target}`)+(lastRep?`   last ${lastRep.total}`:'');
+  rg.textAlign='right';const right=(timed&&endAt!=null?fmtT(Math.max(0,(endAt-t)/1000))+'   ':'')+((timed||passby||S.target==='test')?`${reps.length} ${ex.unit||'reps'}`:`${reps.length}/${S.target}`)+(lastRep&&lastRep.rir?`   RIR ${lastRep.rir.label}`:'')+(lastRep?`   last ${lastRep.total}`:'');
   rg.fillText(right,W-u*.8,u*1.5);
   if(phase==='count'){rg.textAlign='center';rg.font=F(H/3);rg.lineWidth=u/3;rg.strokeStyle='rgba(0,0,0,.6)';const n=String(Math.max(1,Math.ceil((goAt-t)/1000)));rg.strokeText(n,W/2,H/2);rg.fillText(n,W/2,H/2)}
   else if(phase==='live'&&goAt&&t-goAt<700&&t>=goAt){rg.textAlign='center';rg.font=F(H/4);rg.fillStyle='#3ddc84';rg.fillText('GO',W/2,H/2)}
@@ -482,16 +496,35 @@ function draw(g,P,f,k=1){
   for(const i of[0,...BONES.flat()]){if(P[i].v<.3)continue;g.fillStyle=act.has(i)?'#fff':'rgba(255,255,255,.7)';g.beginPath();g.arc(P[i].x,P[i].y,act.has(i)?lw*1.4:lw,0,7);g.fill()}
 }
 
+// ── effort: reps in reserve from how much the lifting speed drops ──
+const rirOn=()=>ex.group!=='hyrox'&&ex.rir!==false&&!passby;
+const testMode=()=>S.target==='test'&&rirOn()&&!timed;
+const profiles=()=>store.get('rirProfiles',{});
+function vlSeries(list){ // speed loss after each rep: latest speed (averaged with the one before from rep 3) vs the faster of the first two
+  const v=list.map(r=>r.vel).filter(Number.isFinite);if(v.length<2)return null;const best=Math.max(v[0],v[1]);
+  const vl=v.map((x,i)=>i<2?Math.max(0,1-x/best):Math.max(0,1-(x+v[i-1])/2/best));return{v,best,vl}}
+function vlNow(list){const e=vlSeries(list);return e&&{...e,vl:e.vl[e.vl.length-1]}}
+function estRIR(list){
+  const e=vlNow(list);if(!e)return null;const n=list.length,prof=profiles()[exKey];
+  if(prof&&Number.isFinite(prof.b)){const r=Math.max(0,Math.round(prof.a+prof.b*e.vl));return{n:r,label:r>=5?'5+':`~${r}`,vl:e.vl,cal:true}}
+  const vl=e.vl;const band=vl<.15?['4+',5]:vl<.25?['~3',3]:vl<.35?['~2',2]:vl<.45?['~1',1]:['0–1',0];
+  return{n:band[1],label:band[0],vl,cal:false}}
+function testCheck(t){
+  if(!testMode()||phase!=='live'||reps.length<3)return false;
+  if(t-lastRep.at>8000){msg('Set over. Opening the 10RM test results…','good');say('Set over');finish();return true}
+  return false}
 function onRep(r){
   reps.push(r);lastRep=r;
-  $('#hudReps').textContent=timed?`${reps.length}`:`${reps.length}/${S.target}`;$('#hudScore').textContent=r.total;
+  if(rirOn()&&reps.length>=2)r.rir=estRIR(reps);
+  $('#hudReps').textContent=(timed||passby||S.target==='test')?`${reps.length}`:`${reps.length}/${S.target}`;$('#hudScore').textContent=r.total;
   let worst=null;ex.criteria.forEach((c,i)=>{const lost=c.w*(1-r.parts[i].sc);if(lost>=4&&(!worst||lost>worst.lost))worst={lost,cue:r.parts[i].cue}});
   const cue=worst?worst.cue:'Great rep';
-  msg(`Rep ${reps.length}: ${r.total}/100 · ${cue}`,r.total>=85?'good':r.total<65?'bad':'');
-  flash={text:`Rep ${reps.length}: ${r.total}/100 · ${cue}`,col:r.total>=85?'rgba(31,157,85,.9)':r.total<65?'rgba(214,31,58,.9)':'rgba(0,0,0,.7)',until:r.at+2500};
-  if(!timed&&!passby&&reps.length>=+S.target){msg(`Set complete: ${reps.length} ${ex.unit||'reps'}. Opening your results…`,'good');say(`${r.total}. ${cue}. Set complete.`);
+  const rirTxt=r.rir?` · RIR ${r.rir.label}`:'';
+  msg(`Rep ${reps.length}: ${r.total}/100 · ${cue}${rirTxt}`,r.total>=85?'good':r.total<65?'bad':'');
+  flash={text:`Rep ${reps.length}: ${r.total}/100 · ${cue}${rirTxt}`,col:r.total>=85?'rgba(31,157,85,.9)':r.total<65?'rgba(214,31,58,.9)':'rgba(0,0,0,.7)',until:r.at+2500};
+  if(!timed&&!passby&&S.target!=='test'&&reps.length>=+S.target){msg(`Set complete: ${reps.length} ${ex.unit||'reps'}. Opening your results…`,'good');say(`${r.total}. ${cue}. Set complete.`);
     if(mode==='file')video.pause();setTimeout(()=>{if(run)finish()},2200);return}
-  say(`${r.total}. ${cue}`);
+  say(`${r.total}. ${cue}`+(r.rir&&r.rir.n<=2?`. ${r.rir.n===0?'Near failure':r.rir.n+' in reserve'}`:''));
 }
 
 function stop(){run=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.pause();try{wake&&wake.release()}catch{}wake=null}
@@ -509,7 +542,40 @@ $('#home2').onclick=()=>screen('home');
 
 const col=v=>v>=.85?'var(--ok)':v>=.6?'var(--amb)':'var(--red)';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let summaryText='';
+let summaryText='',testAns=null;
+function renderEffort(){
+  const wrap=$('#effortWrap'),e=rirOn()?vlNow(reps):null;wrap.hidden=!e;if(!e)return;
+  const isTest=testMode(),prof=profiles()[exKey],n=reps.length;
+  $('#effortH').textContent=isTest?'10RM test':'Effort and reps in reserve';
+  const bars=e.v.map((v,i)=>{const p=Math.round(v/e.best*100);return`<div class="spd"><span>Rep ${i+1}</span><div class="b"><i style="width:${Math.min(100,p)}%;background:${p>=85?'var(--ok)':p>=65?'var(--amb)':'var(--red)'}"></i></div><span>${p}%</span></div>`}).join('');
+  const vlP=Math.round(e.vl*100);let html=`<p style="margin:0 0 8px">Lifting speed of each rep compared with the fastest early rep. Speed dropped <b>${vlP}%</b> by the last rep.</p>${bars}`;
+  if(!isTest){const r=estRIR(reps);
+    html+=`<div class="est"><div><b>${r.label}</b><span>estimated reps in reserve at the end</span></div><div><b>${vlP}%</b><span>speed loss</span></div></div>`;
+    html+=`<p class="small mut" style="margin-top:10px">${r.cal?`Calibrated from your 10RM test on this lift (${esc(prof.date)}).`:'Rough estimate from typical speed loss. Run a 10RM test on this lift to calibrate it to this athlete.'} Speed is measured from joint movement on camera, not a bar sensor, so treat it as a guide alongside how the athlete says the set felt.</p>`;
+  }else{
+    html+=`<p style="margin:14px 0 4px"><b>How many more reps could they have done?</b></p><div class="ask" id="askRIR">${['0','1','2','3+'].map(v=>`<button class="btn ghost" data-v="${v}">${v==='0'?'None, true failure':v}</button>`).join('')}</div>
+      <div class="kg"><label for="kgIn">Weight used</label><input id="kgIn" type="number" inputmode="decimal" min="0" step="0.5" placeholder="kg"><span class="mut small">optional</span></div>
+      <button class="btn red" id="saveProf">Save calibration for ${esc(ex.name)}</button><div id="testOut"></div>`;
+  }
+  $('#effort').innerHTML=html;
+  if(isTest){testAns=null;
+    $('#askRIR').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;testAns=b.dataset.v;$('#askRIR').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
+    $('#saveProf').onclick=()=>{
+      if(testAns==null){$('#testOut').innerHTML='<p class="err">Pick how many more reps they could have done first.</p>';return}
+      const rir=testAns==='3+'?3:+testAns,M=n+rir,kg=parseFloat($('#kgIn').value);
+      // fit this athlete's own line: reps left = a + b × speed loss (b capped so it always slopes down)
+      const ser=vlSeries(reps),X=ser.vl,Y=X.map((_,i)=>M-(i+1)),mxv=X.reduce((p,c)=>p+c,0)/X.length,myv=Y.reduce((p,c)=>p+c,0)/Y.length;
+      const sxx=X.reduce((p,x)=>p+(x-mxv)**2,0);let bb=sxx>1e-6?X.reduce((p,x,i)=>p+(x-mxv)*(Y[i]-myv),0)/sxx:NaN;
+      if(!Number.isFinite(bb)||bb>-2)bb=-(M-1)/Math.max(.15,e.vl);const aa=myv-bb*mxv;
+      const all=profiles();all[exKey]={a:aa,b:bb,max:M,vlFail:e.vl,date:new Date().toLocaleDateString('en-GB')};store.set('rirProfiles',all);
+      let out=`<p style="margin-top:12px"><b>Saved.</b> ${esc(ex.name)} will now estimate reps in reserve from this athlete's own speed loss: ${n} reps done${rir?` + ${testAns} in reserve`:''} = about <b>${M}</b> reps possible, with speed dropping ${vlP}% by the end.</p>`;
+      if(kg>0){const one=kg*(1+M/30),ten=one/(1+10/30),rnd=x=>Math.round(x*2)/2;
+        out+=`<div class="est"><div><b>${rnd(one)} kg</b><span>estimated 1RM (Epley)</span></div><div><b>${rnd(ten)} kg</b><span>estimated 10RM</span></div></div>`;
+        out+=`<p class="small mut" style="margin-top:8px">${M<8?'They hit fewer than 8 reps, so this was heavier than a 10RM. Use the 10RM figure above next time.':M>12?'They had more than 12 reps in them, so this was lighter than a 10RM. Use the 10RM figure above next time.':'Good choice of weight: this was close to a true 10RM.'} 1RM estimates from high-rep sets are rough; they get less accurate the further from 10 reps.</p>`}
+      out+='<p class="small mut">Calibration is saved for this lift on this phone. Re-test when you switch athlete or every 4–6 weeks as they get stronger.</p>';
+      $('#testOut').innerHTML=out;summaryText+=`\n10RM test: ${n} reps + ${testAns} in reserve${kg>0?`, ${kg} kg`:''}`};
+  }
+}
 function results(){
   screen('results');
   const n=reps.length;
@@ -538,6 +604,8 @@ function results(){
     if(a-b>=8)lines.push(`Form faded towards the end (first half ${a}, second half ${b}). ${timed?'Settle into a pace you can hold, or take a short planned break.':'Try fewer reps or a little less weight.'}`);
     else if(b-a>=8)lines.push(`Form improved as the set went on (${a} → ${b}). A longer warm-up may help.`)}
   $('#overall').innerHTML=`<h3>Overall form</h3><p style="margin:6px 0 0">${lines.map(esc).join(' ')}</p><div class="stats"><div><b>${total}</b><span>average</span></div><div><b>${T[bi]}</b><span>best · rep ${bi+1}</span></div><div><b>${T[wi]}</b><span>worst · rep ${wi+1}</span></div></div>`;
+  // effort / reps in reserve (gym lifts)
+  renderEffort();
   // race efficiency (Hyrox stations)
   const effOn=ex.group==='hyrox'&&typeof ex.efficiency==='function';$('#effWrap').hidden=!effOn;let effTips=[];
   if(effOn){
@@ -556,7 +624,7 @@ function results(){
   $('#good').innerHTML=good.length?good.map(r=>`<li><b>${esc(r.c.label)}</b> <span class="mut small">${Math.round(r.pts)}/${r.c.w}</span></li>`).join(''):'<li class="mut">Nothing scored consistently high yet. Start with the fixes below.</li>';
   $('#crits').innerHTML=rows.map(r=>`<div class="crit"><div><b>${esc(r.c.label)}</b><div class="small mut">${esc(r.worst.val)}</div></div><div class="pts">${Math.round(r.pts)}/${r.c.w}</div><div class="meter"><i style="width:${Math.round(r.avg*100)}%;background:${col(r.avg)}"></i></div></div>`).join('');
   $('#chips').innerHTML=reps.map((r,i)=>`<span class="chip" style="background:${col(r.total/100)}"><small>Rep ${i+1}</small>${r.total}</span>`).join('');
-  summaryText=`${ex.name}: ${total}/100 ${timed?`(${dur} s timed set, ${n} ${unit})`:`over ${n} ${unit}`}\n${lines.join(' ')}\n\n`+(good.length?`Good: ${good.map(r=>r.c.label).join(', ')}\n`:'')+rows.map(r=>`${r.c.label}: ${Math.round(r.pts)}/${r.c.w}`).join('\n')+(effTips.length&&effOn?`\nRace efficiency: ${effTips.map(x=>x.h).join('; ')}`:'')+(top.length?`\nNeeds improving: ${top.map(r=>`${r.c.label} (${r.worst.cue})`).join('; ')}`:'');
+  summaryText=`${ex.name}: ${total}/100 ${timed?`(${dur} s timed set, ${n} ${unit})`:`over ${n} ${unit}`}\n${lines.join(' ')}\n\n`+(good.length?`Good: ${good.map(r=>r.c.label).join(', ')}\n`:'')+rows.map(r=>`${r.c.label}: ${Math.round(r.pts)}/${r.c.w}`).join('\n')+(effTips.length&&effOn?`\nRace efficiency: ${effTips.map(x=>x.h).join('; ')}`:'')+(rirOn()&&!testMode()&&lastRep&&lastRep.rir?`\nEstimated reps in reserve at the end: ${lastRep.rir.label}`:'')+(top.length?`\nNeeds improving: ${top.map(r=>`${r.c.label} (${r.worst.cue})`).join('; ')}`:'');
 }
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summaryText);$('#copy').textContent='Copied'}catch{$('#copy').textContent='Copy failed'}setTimeout(()=>$('#copy').textContent='Copy summary',1500)};
 }

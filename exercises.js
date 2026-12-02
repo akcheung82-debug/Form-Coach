@@ -7,6 +7,7 @@
    ── Fields ──
    name, view        card title, and a filming tip (also shown while setting up)
    group, order      which tab it sits in ('gym' is the default, or 'hyrox') and its position in that tab
+   rir               false to switch off the reps-in-reserve estimate (conditioning moves)
    travel            true for stations that move across the floor (offers pass-by / follow filming)
    still             on a check: only valid with a still phone (dropped in follow mode, weights rescaled)
    unit              what one "rep" is called on screen, e.g. 'strides' or 'strokes' (default 'reps')
@@ -216,7 +217,7 @@ window.EXERCISES={
    W(tempo(1,.3),10)]},
 
  // ───────────── Conditioning ─────────────
- burpee:{figure:{lines:[[[48,32],[48,56],[46,72],[48,86]],[[48,32],[42,18],[40,6]],[[48,32],[56,18],[58,6]]],head:[49,23],floor:94},
+ burpee:{rir:false,figure:{lines:[[[48,32],[48,56],[46,72],[48,86]],[[48,32],[42,18],[40,6]],[[48,32],[56,18],[58,6]]],head:[49,23],floor:94},
   name:'Burpee',view:'Side-on, room to jump in shot',tail:800,signal:f=>90-Math.abs(f.lean),enter:30,minRange:60,ecc:'down',show:f=>`Torso ${r0(Math.abs(f.lean))}°`,
   criteria:[
    {id:'plank',label:'Straight plank',w:25,score:R=>{const G=plankFrames(R);return lin(Math.max(mx(G,'sag'),-mn(G,'sag')),.08,.22)},val:R=>{const G=plankFrames(R);return mx(G,'sag')>=-mn(G,'sag')?`hips sagged ${r0(mx(G,'sag')*100)}% of torso`:`hips piked ${r0(-mn(G,'sag')*100)}% of torso`},cue:'Hold a straight plank',
@@ -232,7 +233,7 @@ window.EXERCISES={
    {id:'pace',label:'Pace',w:15,score:R=>lin(durS(R),4,8),val:R=>`${durS(R).toFixed(1)} s per rep`,cue:'Keep the pace up',
     fix:'Under ~4 s per rep keeps it a conditioning drill. If form breaks at pace, slow down first.',drill:'EMOM: 8–12 burpees each minute for 6–10 minutes.'}]},
 
- c2fburpee:{figure:{lines:[[[70,74],[42,76],[26,77],[10,78]],[[70,74],[78,68],[80,78]]],head:[80,71],floor:80},
+ c2fburpee:{rir:false,figure:{lines:[[[70,74],[42,76],[26,77],[10,78]],[[70,74],[78,68],[80,78]]],head:[80,71],floor:80},
   name:'Chest-to-floor burpee',view:'Side-on, phone at floor level',tail:800,signal:f=>90-Math.abs(f.lean),enter:30,minRange:60,ecc:'down',show:f=>`Torso ${r0(Math.abs(f.lean))}°`,
   criteria:[
    {id:'chest',label:'Chest touches the floor',w:30,score:R=>lin(mn(plankFrames(R),'shWr'),.5,1.2),val:R=>mn(plankFrames(R),'shWr')<=.5?'chest reached the floor':`shoulders stayed ${r0(mn(plankFrames(R),'shWr')*100)}% of upper arm above the hands`,cue:'Chest all the way down',
