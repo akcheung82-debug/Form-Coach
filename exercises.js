@@ -29,6 +29,7 @@
    R.bf     the frame at the bottom of the signal     R.after frames from that point on
    R.ecc    lowering time in seconds
    R.gap    seconds since the previous rep finished (cycle time; NaN on the first rep)
+   efficiency(m)   (Hyrox tab) optional race tips for the results page; m has rate, unit, dur, n, gMean, cv, crit(id) = average 0–1 score for a check
    R.ctx    {allow, allowL}: personal squat / lunge lean limits from your limb lengths;
             {heel, heelB, neck, shFlex, hipY}: values measured in your start position
 
@@ -243,7 +244,12 @@ window.EXERCISES={
    {id:'pace',label:'Pace',w:20,score:R=>lin(durS(R),4.5,9),val:R=>`${durS(R).toFixed(1)} s per rep`,cue:'Faster pop-up',
     fix:'The pop-up is where time goes: push up and jump the feet in, rather than stepping.',drill:'Burpee EMOMs; pop-up practice from lying.'}]},
 
- rowerg:{group:'hyrox',order:5,unit:'strokes',figure:{lines:[[[32,44],[40,70],[60,66],[80,62],[84,54]],[[32,44],[28,58],[44,60]],[[8,74],[92,74]],[[82,46],[88,68]]],head:[30,34],floor:92,thin:[2,3]},
+ rowerg:{efficiency:m=>{const t=[];
+   if(m.crit('sequence')<.8||m.crit('arms')<.8)t.push({h:'Legs, body, arms',p:'Drive with the legs first, keep the arms long, then swing back and pull. Pulling with the arms early wastes your strongest muscles.'});
+   if(m.crit('ratio')<.8)t.push({h:'Slow the slide',p:'Rushing back up the slide raises your heart rate without adding speed. A quick drive and a calmer recovery (about 1:2) rows faster for the same effort.'});
+   if(m.crit('catch')<.8||m.crit('body')<.8)t.push({h:'Use the full stroke',p:'Get compressed at the catch with the body rocked over, so each stroke is long and fewer strokes are needed.'});
+   t.push({h:'Station plan: 1000 m row',p:'Treat it as active recovery after the burpees. Hold a steady split you could keep for 2000 m, then build over the last 200 m.'});return t},
+  group:'hyrox',order:5,unit:'strokes',figure:{lines:[[[32,44],[40,70],[60,66],[80,62],[84,54]],[[32,44],[28,58],[44,60]],[[8,74],[92,74]],[[82,46],[88,68]]],head:[30,34],floor:92,thin:[2,3]},
   name:'Row erg',view:'Side-on to the rower, whole body in shot',tail:200,signal:f=>f.knee,enter:30,minRange:60,ecc:'down',show:f=>`Knee ${r0(f.knee)}° · Body ${r0(f.lean)}°`,
   criteria:[
    {id:'catch',label:'Full compression at the catch',w:15,score:R=>lin(R.bf.knee,65,95),val:R=>`knees ${r0(R.bf.knee)}° at the catch`,cue:'Come further up the slide',
@@ -263,7 +269,12 @@ window.EXERCISES={
    {id:'ratio',label:'Ratio: quick drive, slow recovery',w:10,score:R=>{const d=(R.T[R.b+iMax(R.after,'knee')]-R.T[R.b])/1000||.01;return lin(R.ecc/d,1.6,.8)},val:R=>{const d=(R.T[R.b+iMax(R.after,'knee')]-R.T[R.b])/1000||.01;return `recovery ${(R.ecc/d).toFixed(1)}× the drive (aim 2×)`},cue:'Slow down the slide',
     fix:'Rushing the recovery cuts your rest and your length. Aim for the recovery to take about twice as long as the drive.',drill:'Rate-capped pieces: 20 spm at a strong pace.'}]},
 
- skierg:{group:'hyrox',order:1,unit:'strokes',figure:{lines:[[[58,40],[36,50],[46,70],[42,90],[54,90]],[[58,40],[60,56],[56,70]],[[82,2],[82,92]],[[82,10],[56,70]]],head:[66,34],floor:92,thin:[2,3]},
+ skierg:{efficiency:m=>{const t=[];
+   if(m.crit('hinge')<.8)t.push({h:'Let your body weight do the work',p:'Most of each pull should come from dropping your hips and crunching your abs, with the arms just finishing it. Arm-led pulls fry the triceps and shoulders before the sled push.'});
+   if(m.crit('ratio')<.8)t.push({h:'Recover on the way up',p:'Rise back up a bit slower than you pull down. The recovery is your breather in every stroke.'});
+   if(m.crit('reach')<.8)t.push({h:'Longer strokes, fewer of them',p:'Reaching tall gives every pull more length, so you cover the 1000 m with fewer strokes at the same effort.'});
+   t.push({h:'Station plan: 1000 m SkiErg',p:'It comes straight after the first run, so settle into a pace you could hold for twice as long. Going out hard here costs you on the sleds.'});return t},
+  group:'hyrox',order:1,unit:'strokes',figure:{lines:[[[58,40],[36,50],[46,70],[42,90],[54,90]],[[58,40],[60,56],[56,70]],[[82,2],[82,92]],[[82,10],[56,70]]],head:[66,34],floor:92,thin:[2,3]},
   name:'Ski erg',view:'Side-on to the ski erg, whole body in shot',signal:f=>f.hip,enter:25,minRange:40,ecc:'down',show:f=>`Hip ${r0(f.hip)}° · Arm ${r0(f.shFlex)}°`,
   criteria:[
    {id:'reach',label:'Reach tall at the top',w:15,score:R=>lin(Math.max(mx(R.F.slice(0,8),'shFlex'),mx(R.F.slice(-8),'shFlex')),150,120),val:R=>`arms reach ${r0(Math.max(mx(R.F.slice(0,8),'shFlex'),mx(R.F.slice(-8),'shFlex')))}° overhead`,cue:'Reach up tall',
@@ -282,7 +293,12 @@ window.EXERCISES={
     fix:'Fast, powerful pull down and a smoother rise back up.',drill:'Rate-capped intervals.'}]},
 
  // ───────────── Hyrox stations (race order) ─────────────
- sledpush:{group:'hyrox',order:2,unit:'strides',
+ sledpush:{efficiency:m=>{const t=[];
+   if(m.crit('low')<.8||m.crit('line')<.8)t.push({h:'Lower and longer',p:'A lower body angle with a straight line from head to driving heel sends your force forward into the sled instead of down into the floor. Same effort, more distance.'});
+   if(m.crit('arms')<.8)t.push({h:'Stiffen the arms',p:'Bending arms soak up leg drive like a spring. Lock them or hold them firmly bent so every stride reaches the sled.'});
+   if(m.crit('cadence')<.8)t.push({h:'Keep it moving',p:'Getting a stopped sled going again is the hardest part. Short, quick, continuous steps beat big strides with pauses.'});
+   t.push({h:'Station plan: 4 × 12.5 m',p:'Aim for no stops inside each length. Use the turnaround to reset your grip and breathe, and drive the first two steps of each length hard.'});return t},
+  group:'hyrox',order:2,unit:'strides',
   figure:{lines:[[[66,44],[40,56],[24,74],[12,88],[6,90]],[[40,56],[52,72],[50,88]],[[66,44],[76,46],[84,44]],[[84,38],[84,72],[98,72]]],head:[72,37],floor:90,thin:[3]},
   name:'Sled push',view:'Side-on, 4–5 m away so a few strides stay in shot',signal:f=>f.knee,enter:25,minRange:35,ecc:'down',show:f=>`Body ${r0(f.lean)}° · Knee ${r0(f.knee)}°`,
   criteria:[
@@ -297,7 +313,12 @@ window.EXERCISES={
    {id:'cadence',label:'Quick, steady steps',w:10,score:R=>lin(R.gap,1.1,2.2),val:R=>gapTxt(R,'stride'),cue:'Short, quick steps',
     fix:'Keep the sled moving with steady, quick steps; stopping and restarting a heavy sled costs the most time.',drill:'Race-weight sled, 4 × 12.5 m with a constant step rhythm.'}]},
 
- sledpull:{group:'hyrox',order:3,unit:'pulls',
+ sledpull:{efficiency:m=>{const t=[];
+   if(m.crit('sitback')<.8||m.crit('stance')<.8)t.push({h:'Pull with your body weight, not just your arms',p:'Sit back into an athletic stance so your body weight and legs help each pull. Your arms will last much longer.'});
+   if(m.crit('reach')<.8)t.push({h:'Longer pulls',p:'Reach further down the rope each time. Fewer, longer pulls cover the same distance with fewer grip changes.'});
+   if(m.crit('rhythm')<.8)t.push({h:'Steady hand-over-hand',p:'An even rhythm keeps the sled sliding. Once it stops, you pay to restart it.'});
+   t.push({h:'Station plan: 4 × 12.5 m',p:'Keep the rope tidy behind you as you pull, and walk back between lengths to breathe rather than rushing.'});return t},
+  group:'hyrox',order:3,unit:'pulls',
   figure:{lines:[[[40,32],[46,58],[60,70],[58,90],[68,90]],[[40,32],[56,40],[72,44]],[[72,44],[98,80]]],head:[36,24],floor:92,thin:[2]},
   name:'Sled pull',view:'Side-on, whole body in shot, pulling arm nearest',signal:f=>f.elbow,enter:25,minRange:45,ecc:'up',show:f=>`Elbow ${r0(f.elbow)}° · Body ${r0(f.lean)}°`,
   criteria:[
@@ -314,7 +335,12 @@ window.EXERCISES={
    {id:'rhythm',label:'Rhythm',w:10,score:R=>lin(R.gap,1.0,2.0),val:R=>gapTxt(R,'pull'),cue:'Keep a steady hand-over-hand rhythm',
     fix:'Fast, even hand-over-hand keeps the sled moving instead of stalling between pulls.',drill:'Race-weight pulls with a metronome feel: one pull per second.'}]},
 
- bbj:{group:'hyrox',order:4,unit:'reps',tail:900,
+ bbj:{efficiency:m=>{const t=[];
+   if(m.crit('distance')<.8)t.push({h:'A slightly bigger jump saves reps',p:'Every extra bit of distance means fewer burpees over 80 m. Swing the arms hard and drive the hips, but keep the jump repeatable, not a max effort.'});
+   if(m.crit('pace')<.8)t.push({h:'Smooth, not fast',p:'Step or jump the feet up to the hands, stand into the jump and land ready to drop straight into the next rep. No pause on the floor or after landing.'});
+   if(m.crit('chest')<.8)t.push({h:'Avoid no-reps',p:'A no-rep costs you a whole extra burpee. Make chest contact every time.'});
+   t.push({h:'Station plan: 80 m',p:`At this pace (${Number.isFinite(m.gMean)?m.gMean.toFixed(1)+' s':'about '+(m.dur/Math.max(1,m.n)).toFixed(1)+' s'} a rep), steady beats sprinting. Most athletes lose more time recovering from a fast start than they gain.`});return t},
+  group:'hyrox',order:4,unit:'reps',tail:900,
   figure:{lines:[[[58,38],[42,56],[30,48],[24,62]],[[58,38],[72,32],[82,30]],[[16,88],[84,88]],[[76,84],[84,88],[76,92]]],head:[64,31],floor:92,thin:[2,3]},
   name:'Burpee broad jump',view:'Side-on, 4–5 m back so the jump stays in shot',signal:f=>90-Math.abs(f.lean),enter:30,minRange:60,ecc:'down',show:f=>`Torso ${r0(Math.abs(f.lean))}°`,
   criteria:[
@@ -329,7 +355,12 @@ window.EXERCISES={
    {id:'pace',label:'Pace',w:20,score:R=>lin(Number.isFinite(R.gap)?R.gap:durS(R),5,9),val:R=>Number.isFinite(R.gap)?`${R.gap.toFixed(1)} s per rep`:`${durS(R).toFixed(1)} s for the first rep`,cue:'Keep it moving',
     fix:'A steady 5–7 s per rep beats sprinting the first 10 and stopping later.',drill:'EMOM: 6–8 burpee broad jumps per minute for 6 minutes.'}]},
 
- farmers:{group:'hyrox',order:6,unit:'strides',
+ farmers:{efficiency:m=>{const t=[];
+   if(m.crit('cadence')<.8)t.push({h:'Quicker, shorter steps',p:'Fast, short steps keep the bells still and get you to 200 m before your grip goes.'});
+   if(m.crit('tall')<.8||m.crit('brace')<.8)t.push({h:'Stand tall and brace',p:'Leaning or swaying makes your trunk fight the bells every stride. Tall posture and a braced core make the same weight feel lighter.'});
+   if(m.crit('arms')<.8||m.crit('sides')<.8)t.push({h:'Relax the arms',p:'Straight, relaxed arms with the bells by your sides save your biceps and grip for the lunges and wall balls.'});
+   t.push({h:'Station plan: 200 m',p:'Go unbroken if your grip allows. If not, plan one short put-down before your grip fails rather than several forced ones.'});return t},
+  group:'hyrox',order:6,unit:'strides',
   figure:{lines:[[[48,30],[48,56],[54,73],[50,90],[60,90]],[[48,56],[42,73],[38,90]],[[48,30],[48,46],[48,60]],[[44,60],[52,60],[52,68],[44,68],[44,60]]],head:[50,20],floor:92,thin:[3]},
   name:'Farmers carry',view:'Side-on, 4–5 m away so a few strides stay in shot',signal:f=>f.knee,enter:20,minRange:30,ecc:'down',show:f=>`Torso ${r0(f.lean)}°`,
   criteria:[
@@ -344,7 +375,12 @@ window.EXERCISES={
    {id:'cadence',label:'Quick, short steps',w:20,score:R=>lin(R.gap,.9,1.5),val:R=>gapTxt(R,'stride'),cue:'Quicker, shorter steps',
     fix:'Fast, short steps keep the bells stable and get the 200 m done before your grip goes.',drill:'Race-weight carries, 4 × 50 m, holding a brisk rhythm.'}]},
 
- sandbaglunge:{group:'hyrox',order:7,
+ sandbaglunge:{efficiency:m=>{const t=[];
+   if(m.crit('pace')<.8)t.push({h:'Find a rhythm you can hold',p:'A steady, continuous rhythm with no pauses standing up is quicker over 100 m than fast bursts with rests.'});
+   if(m.crit('stand')<.8||m.crit('touch')<.8)t.push({h:'No-reps cost the most time',p:'Every missed knee touch or half stand can mean repeating the rep. Full range at a steady pace beats rushing.'});
+   if(m.crit('torso')<.8)t.push({h:'Bag high, chest up',p:'Keep the bag high on the upper back and the chest proud, so the legs work and the lower back doesn’t.'});
+   t.push({h:'Station plan: 100 m',p:'Breathe out as you stand and in as you step and lower. Short, consistent steps beat lunging for distance.'});return t},
+  group:'hyrox',order:7,
   figure:{lines:[[[48,28],[48,54],[70,57],[70,82],[80,84]],[[48,54],[36,74],[18,74]],[[48,28],[44,22],[54,22]],[[38,18],[60,18],[60,26],[38,26],[38,18]]],head:[50,14],floor:92,thin:[3]},
   name:'Sandbag lunges',view:'Side-on, 4–5 m away',signal:f=>Math.min(f.knee,f.kneeB),enter:25,minRange:35,ecc:'down',show:f=>`Knees ${r0(f.knee)}° / ${r0(f.kneeB)}°`,
   criteria:[
@@ -359,7 +395,13 @@ window.EXERCISES={
    {id:'pace',label:'Pace',w:15,score:R=>lin(R.gap,2.5,4.5),val:R=>gapTxt(R,'rep'),cue:'Keep moving',
     fix:'A steady 2.5–3.5 s per lunge is a strong race pace for most athletes.',drill:'Sandbag lunge intervals: 4 × 20 m at race weight.'}]},
 
- wallball:{group:'hyrox',order:8,tail:600,
+ wallball:{efficiency:m=>{const t=[];
+   if(m.timed&&m.rate>0){const sec=100/m.rate*60;t.push({h:`100 wall balls at this pace: about ${m.fmt(sec)}`,p:`You managed ${m.rate} a minute. Held unbroken, that is roughly ${m.fmt(sec)} for the station. Real races add breaks, so plan them: for example 4 × 25 with 5–10 s rests, or 5 × 20 if this set faded.`})}
+   if(m.crit('rhythm')<.8)t.push({h:'Catch into the squat',p:'Let the catch carry you straight down into the next squat in one movement. Standing and pausing with the ball wastes energy.'});
+   if(m.crit('extend')<.8)t.push({h:'Throw with the legs',p:'Drive tall through the hips so the legs launch the ball and the arms only guide it. Your shoulders will last far longer.'});
+   if(m.crit('depth')<.8)t.push({h:'Depth costs reps',p:'Squats that don’t get below parallel risk no-reps, and every no-rep is a free extra rep. Get full depth from rep 1.'});
+   return t},
+  group:'hyrox',order:8,tail:600,
   figure:{lines:[[[48,32],[48,58],[48,74],[48,90],[58,90]],[[48,32],[54,18],[58,8]],[[54,0],[63,0],[63,8],[54,8],[54,0]]],head:[44,24],floor:92,thin:[2]},
   name:'Wall balls',view:'Side-on to the wall, whole body in shot',signal:f=>f.knee,enter:20,minRange:30,ecc:'down',show:f=>`Knee ${r0(f.knee)}° · Thigh ${r0(f.thigh)}°`,
   criteria:[

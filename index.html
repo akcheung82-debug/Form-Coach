@@ -66,6 +66,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
 .crit .meter i{display:block;height:100%;border-radius:6px}
 .crit .pts{font:700 20px "Barlow Condensed",sans-serif;white-space:nowrap}
 .fix{border-left:4px solid var(--red);padding:10px 0 10px 14px;margin:14px 0}
+.fix.eff{border-left-color:#e0a100}
 .fix h3{margin-bottom:4px}.fix p{margin:6px 0}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}.stats div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.stats b{display:block;font:700 30px "Barlow Condensed",sans-serif;line-height:1.1}.stats span{font-size:13px;color:var(--mut)}
 .good{list-style:none;margin:0;padding:0}.good li{padding:10px 0 10px 32px;border-bottom:1px solid var(--line);position:relative}.good li::before{content:"✓";position:absolute;left:4px;top:8px;color:var(--ok);font-weight:700;font-size:18px}
@@ -141,6 +142,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
       <div><h1 id="resGrade" style="font-size:clamp(34px,7vw,48px)">Solid</h1><p class="mut" id="resSub" style="margin:6px 0 0"></p></div>
     </div>
     <div class="panel" id="overall"></div>
+    <section id="effWrap" hidden><h2 style="margin-top:28px">Race efficiency</h2><div id="eff"></div></section>
     <h2 style="margin-top:28px">What’s good</h2>
     <ul class="good" id="good"></ul>
     <h2 style="margin-top:28px">Needs improving</h2>
@@ -229,7 +231,7 @@ function scoreRep(ex,frames,ctx){
   const F=frames.map(x=>x.f);
   const R={F,T:frames.map(x=>x.t),b,ecc,gap:frames.gap,bf:F[b],after:F.slice(b),ctx};
   const parts=ex.criteria.map(c=>{const sc=clamp(fin(c.score(R),1),0,1);return{sc,pts:c.w*sc,val:c.val(R),cue:typeof c.cue==='function'?c.cue(R):c.cue}});
-  return{total:Math.round(parts.reduce((a,p)=>a+p.pts,0)),parts};
+  return{total:Math.round(parts.reduce((a,p)=>a+p.pts,0)),parts,gap:frames.gap};
 }
 const EX=window.EXERCISES;
 //#LOGIC-END
@@ -392,7 +394,7 @@ function handle(res,t){
   if(phase==='cal'){if(mode==='file'){phase='live';if(timed)endAt=t+dur*1000;msg('Measured. Scoring the video…','good')}else{phase='count';goAt=t+3000;shown=0;msg('Get ready…');countCheck(t);return}}
   if(phase!=='live')return;
   const done=det.push(t,f);
-  if(done)onRep(scoreRep(ex,done,ctxNow()));
+  if(done){const r=scoreRep(ex,done,ctxNow());r.at=t;onRep(r)}
 }
 function ratiosNow(){return cal&&cal.n>=15&&Number.isFinite(cal.ratios().femur)?cal.ratios():store.get('ratios',TYPICAL)}
 function ctxNow(){const r=ratiosNow();return{allow:squatAllow(r),allowL:lungeAllow(r),heel:fin(cal.get('heel'),0),heelB:fin(cal.get('heelB'),0),neck:fin(cal.get('neck'),170),shFlex:fin(cal.get('shFlex'),15),hipY:fin(cal.get('hipY'),NaN)}}
@@ -458,11 +460,25 @@ function results(){
     if(a-b>=8)lines.push(`Form faded towards the end (first half ${a}, second half ${b}). ${timed?'Settle into a pace you can hold, or take a short planned break.':'Try fewer reps or a little less weight.'}`);
     else if(b-a>=8)lines.push(`Form improved as the set went on (${a} → ${b}). A longer warm-up may help.`)}
   $('#overall').innerHTML=`<h3>Overall form</h3><p style="margin:6px 0 0">${lines.map(esc).join(' ')}</p><div class="stats"><div><b>${total}</b><span>average</span></div><div><b>${T[bi]}</b><span>best · rep ${bi+1}</span></div><div><b>${T[wi]}</b><span>worst · rep ${wi+1}</span></div></div>`;
+  // race efficiency (Hyrox stations)
+  const effOn=ex.group==='hyrox'&&typeof ex.efficiency==='function';$('#effWrap').hidden=!effOn;let effTips=[];
+  if(effOn){
+    const gaps=reps.map(r=>r.gap).filter(Number.isFinite),gMean=gaps.length?gaps.reduce((a,b)=>a+b,0)/gaps.length:NaN;
+    const gSd=gaps.length>1?Math.sqrt(gaps.reduce((a,g)=>a+(g-gMean)**2,0)/gaps.length):0,cv=gMean?gSd/gMean:0;
+    let r1=NaN,r2=NaN;if(timed&&endAt!=null){const t0=endAt-dur*1000,mid=t0+dur*500;const a=reps.filter(r=>r.at<mid).length,b=reps.filter(r=>r.at>=mid).length;r1=a*120/dur;r2=b*120/dur}
+    const crit=id=>{const r=rows.find(x=>x.c.id===id);return r?r.avg:1};
+    const m={n,dur,rate,unit,timed,gMean,cv,r1,r2,fade:(n>=4?(()=>{const h=Math.floor(n/2);return (T.slice(0,h).reduce((x,y)=>x+y,0)-T.slice(n-h).reduce((x,y)=>x+y,0))/h})():0),crit,fmt:sec=>`${Math.floor(sec/60)}:${String(Math.round(sec%60)).padStart(2,'0')}`};
+    if(Number.isFinite(r1)&&r1>0&&(r1-r2)/r1>=.15)effTips.push({h:'Start a touch slower',p:`You did ${Math.round(r1)} ${unit} a minute in the first half and ${Math.round(r2)} in the second, about ${Math.round((r1-r2)/r1*100)}% slower. In a race, an even pace you can hold is faster overall than a quick start that fades.`});
+    if(gaps.length>=3&&cv>.2)effTips.push({h:'Smooth out the rhythm',p:`Time between ${unit} ranged from ${Math.min(...gaps).toFixed(1)} s to ${Math.max(...gaps).toFixed(1)} s. Surges and pauses cost more energy than one steady rhythm, so pick a cadence and hold it.`});
+    try{effTips=effTips.concat(ex.efficiency(m)||[])}catch(e){console.warn(e)}
+    if(!effTips.length)effTips.push({h:'Efficient set',p:'Steady pace, steady rhythm and good positions. Keep this rhythm and build how long you can hold it.'});
+    $('#eff').innerHTML=effTips.map(x=>`<div class="fix eff"><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p></div>`).join('');
+  }
   const good=rows.filter(r=>r.avg>=.85).sort((a,b)=>b.avg-a.avg);
   $('#good').innerHTML=good.length?good.map(r=>`<li><b>${esc(r.c.label)}</b> <span class="mut small">${Math.round(r.pts)}/${r.c.w}</span></li>`).join(''):'<li class="mut">Nothing scored consistently high yet. Start with the fixes below.</li>';
   $('#crits').innerHTML=rows.map(r=>`<div class="crit"><div><b>${esc(r.c.label)}</b><div class="small mut">${esc(r.worst.val)}</div></div><div class="pts">${Math.round(r.pts)}/${r.c.w}</div><div class="meter"><i style="width:${Math.round(r.avg*100)}%;background:${col(r.avg)}"></i></div></div>`).join('');
   $('#chips').innerHTML=reps.map((r,i)=>`<span class="chip" style="background:${col(r.total/100)}"><small>Rep ${i+1}</small>${r.total}</span>`).join('');
-  summaryText=`${ex.name}: ${total}/100 ${timed?`(${dur} s timed set, ${n} ${unit})`:`over ${n} ${unit}`}\n${lines.join(' ')}\n\n`+(good.length?`Good: ${good.map(r=>r.c.label).join(', ')}\n`:'')+rows.map(r=>`${r.c.label}: ${Math.round(r.pts)}/${r.c.w}`).join('\n')+(top.length?`\nNeeds improving: ${top.map(r=>`${r.c.label} (${r.worst.cue})`).join('; ')}`:'');
+  summaryText=`${ex.name}: ${total}/100 ${timed?`(${dur} s timed set, ${n} ${unit})`:`over ${n} ${unit}`}\n${lines.join(' ')}\n\n`+(good.length?`Good: ${good.map(r=>r.c.label).join(', ')}\n`:'')+rows.map(r=>`${r.c.label}: ${Math.round(r.pts)}/${r.c.w}`).join('\n')+(effTips.length&&effOn?`\nRace efficiency: ${effTips.map(x=>x.h).join('; ')}`:'')+(top.length?`\nNeeds improving: ${top.map(r=>`${r.c.label} (${r.worst.cue})`).join('; ')}`:'');
 }
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summaryText);$('#copy').textContent='Copied'}catch{$('#copy').textContent='Copy failed'}setTimeout(()=>$('#copy').textContent='Copy summary',1500)};
 }
