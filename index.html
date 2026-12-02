@@ -36,6 +36,9 @@ h1{font-size:clamp(40px,9vw,56px);letter-spacing:.5px}h2{font-size:28px;margin-b
 .ex:active{transform:scale(.98)}.ex svg{width:100%;height:auto;aspect-ratio:1;display:block}
 .ex b{font:700 22px "Barlow Condensed",sans-serif}.ex span{font-size:13px;color:var(--mut);line-height:1.35}
 button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.tabs{display:flex;margin-top:28px;border-bottom:2px solid var(--line)}
+.tabs button{flex:1;border:0;background:none;color:var(--mut);font:700 24px "Barlow Condensed",sans-serif;padding:10px 6px;min-height:48px;cursor:pointer;border-bottom:4px solid transparent;margin-bottom:-2px}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:16px}
 .steps{margin:0;padding-left:20px}.steps li{margin:6px 0}
 .btn{border:0;border-radius:12px;font:600 16px Inter,sans-serif;padding:12px 18px;min-height:48px;cursor:pointer;background:var(--ink);color:var(--bg)}
@@ -87,7 +90,8 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
       <div><span class="lbl">Tracking</span><div class="seg" id="accSeg"><button data-v="fast">Fast</button><button data-v="accurate">Accurate</button></div></div>
       <div><span class="lbl">Spoken cues</span><div class="seg" id="voiceSeg"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
     </div>
-    <h2 style="margin-top:28px">Pick a lift</h2>
+    <div class="tabs" id="tabSeg" role="tablist"><button data-v="gym" role="tab">Gym lifts</button><button data-v="hyrox" role="tab">Hyrox stations</button></div>
+    <p class="small mut" id="tabNote" style="margin:10px 0 0"></p>
     <div class="grid" id="grid"></div>
     <div id="err" class="err" hidden></div>
     <input type="file" id="file" accept="video/*" hidden>
@@ -114,7 +118,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
       <button class="x" id="quit" aria-label="Back">✕</button>
       <div style="text-align:center"><div class="big" id="hudEx">Squat</div><div class="k" id="hudAng">&nbsp;</div></div>
       <div style="display:flex;gap:14px;text-align:center">
-        <div><div class="big" id="hudReps">0</div><div class="k">reps</div></div>
+        <div><div class="big" id="hudReps">0</div><div class="k" id="hudUnit">reps</div></div>
         <div><div class="big" id="hudScore">–</div><div class="k">last</div></div>
       </div>
     </div>
@@ -180,6 +184,7 @@ function features(P){
     shFoot:face*(sh.x-mid.x)/leg,wrFoot:face*(J('wr').x-mid.x)/leg,
     heel:(J('to').y-J('he').y)/tibia,heelB:(K('to').y-K('he').y)/(dist(K('kn'),K('an'))||1),
     sag:(hp.y-lineY)/torso,hipY:hp.y/torso,shWr:(J('wr').y-sh.y)/upper,foreV:Math.atan2(Math.abs(J('wr').x-J('el').x),Math.abs(J('wr').y-J('el').y))*D,shin:Math.atan2(face*(kn.x-an.x),an.y-kn.y)*D,wrSh:face*(J('wr').x-sh.x)/upper,neck:ang(J('ear'),sh,hp),
+    knY:kn.y/tibia,knYB:K('kn').y/tibia,anY:an.y/tibia,anYB:K('an').y/tibia,hipX:hp.x/torso,
     seg:{torso,femur,tibia,arm:upper+fore}};
 }
 
@@ -209,7 +214,7 @@ class Reps{
     if(this.state==='move'&&s>=this.start-Math.max(12,.2*range)){
       if(range<this.ex.minRange){this.reset(s);return null}
       this.state='tail';this.endAt=t+(this.ex.tail??350)}
-    if(this.state==='tail'&&t>=this.endAt){const out=this.frames;this.reset(s);return out}
+    if(this.state==='tail'&&t>=this.endAt){const out=this.frames;out.gap=this.lastEnd?(t-this.lastEnd)/1000:NaN;this.lastEnd=t;this.reset(s);return out}
     return null}
 }
 
@@ -218,7 +223,7 @@ function scoreRep(ex,frames,ctx){
   const st=frames[0].s;let i0=frames.findIndex(x=>x.s<st-8);if(i0<0)i0=0;
   const ecc=(ex.ecc==='down'?frames[b].t-frames[i0].t:frames[frames.length-1].t-frames[b].t)/1000;
   const F=frames.map(x=>x.f);
-  const R={F,T:frames.map(x=>x.t),b,ecc,bf:F[b],after:F.slice(b),ctx};
+  const R={F,T:frames.map(x=>x.t),b,ecc,gap:frames.gap,bf:F[b],after:F.slice(b),ctx};
   const parts=ex.criteria.map(c=>{const sc=clamp(fin(c.score(R),1),0,1);return{sc,pts:c.w*sc,val:c.val(R),cue:typeof c.cue==='function'?c.cue(R):c.cue}});
   return{total:Math.round(parts.reduce((a,p)=>a+p.pts,0)),parts};
 }
@@ -229,7 +234,7 @@ const figSvg=k=>{const fg=EX[k].figure||{lines:[],head:[50,20],floor:92},FIG={[k
 
 const $=s=>document.querySelector(s);
 const store={get(k,d){try{const v=localStorage.getItem('fc.'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('fc.'+k,JSON.stringify(v))}catch{}}};
-const S=Object.assign({src:'live',cam:'user',acc:'accurate',voice:'on',target:'5'},store.get('settings',{}));
+const S=Object.assign({src:'live',cam:'user',acc:'accurate',voice:'on',target:'5',tab:'gym'},store.get('settings',{}));
 const VER='0.10.14',BASE=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}`;
 const MODELS={fast:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
   accurate:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'};
@@ -242,7 +247,15 @@ function segInit(id,key){const el=$(id);const paint=()=>el.querySelectorAll('but
   el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.v;store.set('settings',S);paint()});paint()}
 segInit('#srcSeg','src');segInit('#camSeg','cam');segInit('#accSeg','acc');segInit('#voiceSeg','voice');segInit('#repSeg','target');
 
-$('#grid').innerHTML=Object.entries(EX).map(([k,e])=>`<button class="ex" data-k="${k}">${figSvg(k)}<b>${e.name}</b><span>${e.view}</span></button>`).join('');
+const NOTES={gym:'Strength and conditioning lifts. Film side-on.',hyrox:'In race order. Each “rep” is a stride, pull or stroke where it can’t be a full rep.'};
+function renderGrid(){
+  document.querySelectorAll('#tabSeg button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===S.tab));
+  $('#tabNote').textContent=NOTES[S.tab];
+  $('#grid').innerHTML=Object.entries(EX).filter(([k,e])=>(e.group||'gym')===S.tab).sort((a,b)=>(a[1].order??99)-(b[1].order??99))
+    .map(([k,e])=>`<button class="ex" data-k="${k}">${figSvg(k)}<b>${e.name}</b><span>${e.view}</span></button>`).join('');
+}
+$('#tabSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.tab=b.dataset.v;store.set('settings',S);renderGrid()});
+renderGrid();
 $('#grid').addEventListener('click',e=>{const b=e.target.closest('.ex');if(!b)return;pick(b.dataset.k)});
 
 function showErr(t){const el=$('#err');el.textContent=t;el.hidden=!t}
@@ -295,7 +308,7 @@ async function openCam(){
 
 async function start(m,file){
   mode=m;reps=[];lastRep=null;cal=new Cal();det=new Reps(ex);smooth=null;
-  $('#hudEx').textContent=ex.name;$('#hudReps').textContent=`0/${S.target}`;$('#hudScore').textContent='–';$('#flip').hidden=m!=='live';
+  $('#hudEx').textContent=ex.name;$('#hudReps').textContent=`0/${S.target}`;$('#hudUnit').textContent=ex.unit||'reps';$('#hudScore').textContent='–';$('#flip').hidden=m!=='live';
   screen('live');say('');
   try{
     if(m==='live'){
@@ -364,7 +377,7 @@ function onRep(r){
   let worst=null;ex.criteria.forEach((c,i)=>{const lost=c.w*(1-r.parts[i].sc);if(lost>=4&&(!worst||lost>worst.lost))worst={lost,cue:r.parts[i].cue}});
   const cue=worst?worst.cue:'Great rep';
   msg(`Rep ${reps.length}: ${r.total}/100 · ${cue}`,r.total>=85?'good':r.total<65?'bad':'');
-  if(reps.length>=+S.target){msg(`Set complete: ${reps.length} reps. Opening your results…`,'good');say(`${r.total}. ${cue}. Set complete.`);
+  if(reps.length>=+S.target){msg(`Set complete: ${reps.length} ${ex.unit||'reps'}. Opening your results…`,'good');say(`${r.total}. ${cue}. Set complete.`);
     if(mode==='file')video.pause();setTimeout(()=>{if(run)finish()},2200);return}
   say(`${r.total}. ${cue}`);
 }
@@ -396,7 +409,7 @@ function results(){
   $('#ringT').textContent=total;requestAnimationFrame(()=>$('#ringV').style.strokeDashoffset=326.7*(1-total/100));
   $('#ringV').style.stroke=col(total/100);
   $('#resGrade').textContent=total>=90?'Excellent':total>=75?'Solid':total>=60?'Needs work':'Fix the basics first';
-  $('#resSub').textContent=`${ex.name} · ${n} of ${target} reps${n<target?' (stopped early)':''} · scored for your proportions`;
+  $('#resSub').textContent=`${ex.name} · ${n} of ${target} ${ex.unit||'reps'}${n<target?' (stopped early)':''} · scored for your proportions`;
   const top=[...rows].sort((a,b)=>b.lost-a.lost).filter(r=>r.lost>=2.5).slice(0,3);
   $('#fixes').innerHTML=top.length?top.map((r,i)=>`<div class="fix"><h3>${i+1}. ${esc(r.worst.cue)} <span class="mut small" style="font-family:Inter">(+${Math.round(r.lost)} pts available)</span></h3><p class="small mut">${esc(r.c.label)} — worst on rep ${r.wi+1}: ${esc(r.worst.val)}</p><p>${esc(r.c.fix)}</p><p><b>Drill:</b> ${esc(r.c.drill)}</p></div>`).join('')
     :'<p>Nothing significant to fix — keep the form as the weight goes up.</p>';
@@ -413,7 +426,7 @@ function results(){
   $('#good').innerHTML=good.length?good.map(r=>`<li><b>${esc(r.c.label)}</b> <span class="mut small">${Math.round(r.pts)}/${r.c.w}</span></li>`).join(''):'<li class="mut">Nothing scored consistently high yet. Start with the fixes below.</li>';
   $('#crits').innerHTML=rows.map(r=>`<div class="crit"><div><b>${esc(r.c.label)}</b><div class="small mut">${esc(r.worst.val)}</div></div><div class="pts">${Math.round(r.pts)}/${r.c.w}</div><div class="meter"><i style="width:${Math.round(r.avg*100)}%;background:${col(r.avg)}"></i></div></div>`).join('');
   $('#chips').innerHTML=reps.map((r,i)=>`<span class="chip" style="background:${col(r.total/100)}"><small>Rep ${i+1}</small>${r.total}</span>`).join('');
-  summaryText=`${ex.name}: ${total}/100 over ${n} reps\n${lines.join(' ')}\n\n`+(good.length?`Good: ${good.map(r=>r.c.label).join(', ')}\n`:'')+rows.map(r=>`${r.c.label}: ${Math.round(r.pts)}/${r.c.w}`).join('\n')+(top.length?`\nNeeds improving: ${top.map(r=>`${r.c.label} (${r.worst.cue})`).join('; ')}`:'');
+  summaryText=`${ex.name}: ${total}/100 over ${n} ${ex.unit||'reps'}\n${lines.join(' ')}\n\n`+(good.length?`Good: ${good.map(r=>r.c.label).join(', ')}\n`:'')+rows.map(r=>`${r.c.label}: ${Math.round(r.pts)}/${r.c.w}`).join('\n')+(top.length?`\nNeeds improving: ${top.map(r=>`${r.c.label} (${r.worst.cue})`).join('; ')}`:'');
 }
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summaryText);$('#copy').textContent='Copied'}catch{$('#copy').textContent='Copy failed'}setTimeout(()=>$('#copy').textContent='Copy summary',1500)};
 }
