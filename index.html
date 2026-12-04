@@ -304,7 +304,7 @@ function featuresFront(P){
   const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2}),H=mid(hL,hR),Sm=mid(sL,sR),A=mid(aL,aR),Wm=mid(wL,wR);
   const torso=dist(Sm,H)||1,hipW=Math.max(hR.x-hL.x,torso*.25),shW=Math.max(sR.x-sL.x,torso*.4);
   const ids=[11,12,23,24,25,26,27,28];
-  return{front:true,side:'l',wHip:(hR.x-hL.x)/torso,wSh:(sR.x-sL.x)/torso,vis:ids.reduce((s,i)=>s+fin(P[i].v,1),0)/ids.length,
+  return{front:true,side:'l',noseUp:fin(P[0].v,1)>=.5?(Wm.y-P[0].y)/torso:NaN,hipYF:H.y/torso*100,wHip:(hR.x-hL.x)/torso,wSh:(sR.x-sL.x)/torso,vis:ids.reduce((s,i)=>s+fin(P[i].v,1),0)/ids.length,
     hipH:(A.y-H.y)/torso*100,shH:(A.y-Sm.y)/torso*100,wrUp:(Sm.y-Wm.y)/torso*100,
     shift:(H.x-A.x)/hipW,shiftBar:(H.x-Wm.x)/hipW,hipTilt:(hL.y-hR.y)/hipW,shTilt:(sL.y-sR.y)/shW,
     lean:Math.atan2(Sm.x-H.x,H.y-Sm.y)*D,wrTilt:(wL.y-wR.y)/torso,
@@ -365,7 +365,8 @@ function scoreRep(ex,frames,ctx){
   if(F[0].front){const sg=(k,b)=>{let best=0;for(const f of F){const d=f[k]-(ctx[b]||0);if(Math.abs(d)>Math.abs(best))best=d}return best};
     lr={shift:sg('shift','fShift'),hip:sg('hipTilt','fHip'),sh:sg('shTilt','fSh'),lean:sg('lean','fLean'),wr:sg('wrTilt','fWr'),valgL:Math.max(...F.map(f=>f.valgL))-(ctx.fVL||0),valgR:Math.max(...F.map(f=>f.valgR))-(ctx.fVR||0)}}
   const hid=F.filter(f=>f.ankleEst).length/F.length,hidUp=F.filter(f=>f.hidden&&f.hidden.length).length/F.length;
-  return{total:wIn?Math.round(parts.reduce((a,p)=>a+p.pts,0)/wIn*100):0,parts,gap:frames.gap,conc,vel,lr,hid,hidUp,yaw:ctx.yaw||0,cov:wIn/ex.criteria.reduce((a,c)=>a+c.w,0)};
+  let tag=null;try{tag=ex.classify?ex.classify(R):null}catch{}
+  return{tag,total:wIn?Math.round(parts.reduce((a,p)=>a+p.pts,0)/wIn*100):0,parts,gap:frames.gap,conc,vel,lr,hid,hidUp,yaw:ctx.yaw||0,cov:wIn/ex.criteria.reduce((a,c)=>a+c.w,0)};
 }
 const EX=window.EXERCISES;
 //#LOGIC-END
@@ -438,7 +439,7 @@ function renderClient(){
       <div class="trend" title="Last ${tr.length} sets, oldest first">${tr.map(h=>`<i style="height:${Math.max(6,Math.min(100,(h.score-40)/60*100))}%;background:${col(h.score/100)}"></i>`).join('')}</div>
       ${cal?`<p class="small mut" style="margin:0 0 8px">RIR calibrated ${esc(cal.date)}${cal.e1rm?` · est. 1RM ${cal.e1rm} kg, 10RM ${cal.e10} kg`:''}</p>`:''}
       ${EX[ek]?`<button class="btn ghost" data-film="${esc(ek)}" data-view="${esc(last.view||'side')}">Film ${esc(last.name)}</button>`:''}${last.lr?`<p class="small" style="margin:8px 0 0;color:var(--red)">${esc(last.lr.join('; '))}</p>`:''}</div>`}).join(''):'<p class="mut">No sets yet. Pick a lift on the home screen with this client selected.</p>';
-  $('#cSessions').innerHTML=c.history.slice(0,60).map(h=>`<div class="sess"><div><b>${esc(h.name)}</b><div class="small mut">${esc(fmtD(h.date))} · ${h.n} ${esc(h.unit)}${h.timed?` in ${h.timed} s`:''}${h.rir?` · RIR ${esc(h.rir)} at end`:''}${h.cov!=null&&h.cov<60?` · partly measured (${h.cov}%)`:''}${h.yaw?` · camera ${Math.round(h.yaw)}° off side-on`:''}${h.test?` · 10RM test${h.test.kg?` @ ${h.test.kg} kg`:''}`:''}${h.top&&h.top.length?`<br>Fix: ${esc(h.top.join('; '))}`:''}${h.lr?`<br><span style="color:var(--red)">${esc(h.lr.join('; '))}</span>`:''}</div></div><div class="sc" style="color:${col(h.score/100)}">${h.score}</div><button class="del" data-del="${esc(h.id)}" aria-label="Delete set">✕</button></div>`).join('')||'';
+  $('#cSessions').innerHTML=c.history.slice(0,60).map(h=>`<div class="sess"><div><b>${esc(h.name)}</b><div class="small mut">${esc(fmtD(h.date))} · ${h.n} ${esc(h.unit)}${h.tags?` (${esc(h.tags)})`:''}${h.timed?` in ${h.timed} s`:''}${h.rir?` · RIR ${esc(h.rir)} at end`:''}${h.cov!=null&&h.cov<60?` · partly measured (${h.cov}%)`:''}${h.yaw?` · camera ${Math.round(h.yaw)}° off side-on`:''}${h.test?` · 10RM test${h.test.kg?` @ ${h.test.kg} kg`:''}`:''}${h.top&&h.top.length?`<br>Fix: ${esc(h.top.join('; '))}`:''}${h.lr?`<br><span style="color:var(--red)">${esc(h.lr.join('; '))}</span>`:''}</div></div><div class="sc" style="color:${col(h.score/100)}">${h.score}</div><button class="del" data-del="${esc(h.id)}" aria-label="Delete set">✕</button></div>`).join('')||'';
 }
 $('#cLifts').onclick=e=>{const b=e.target.closest('[data-film]');if(!b)return;const k=b.dataset.film;S.view=b.dataset.view||'side';segInit('#viewSeg','view');S.tab=EX[k].group||'gym';store.set('settings',S);renderGrid();screen('home');pick(k)};
 $('#cSessions').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;
@@ -713,14 +714,15 @@ function onRep(r){
   reps.push(r);lastRep=r;
   if(rirOn()&&reps.length>=2)r.rir=estRIR(reps);
   $('#hudReps').textContent=(timed||passby||S.target==='test')?`${reps.length}`:`${reps.length}/${S.target}`;$('#hudScore').textContent=r.total;
+  const tagN=reps.filter(x=>x.tag).length;$('#hudUnit').textContent=(ex.unit||'reps')+(tagN?` · ${tagN} not full`:'');
   let worst=null;ex.criteria.forEach((c,i)=>{if(r.parts[i].sc==null)return;const lost=c.w*(1-r.parts[i].sc);if(lost>=4&&(!worst||lost>worst.lost))worst={lost,cue:r.parts[i].cue}});
   const cue=worst?worst.cue:'Great rep';
-  const rirTxt=r.rir?` · RIR ${r.rir.label}`:'';
-  msg(`Rep ${reps.length}: ${r.total}/100 · ${cue}${rirTxt}`,r.total>=85?'good':r.total<65?'bad':'');
-  flash={text:`Rep ${reps.length}: ${r.total}/100 · ${cue}${rirTxt}`,col:r.total>=85?'rgba(31,157,85,.9)':r.total<65?'rgba(214,31,58,.9)':'rgba(0,0,0,.7)',until:r.at+2500};
+  const rirTxt=r.rir?` · RIR ${r.rir.label}`:'',tagTxt=r.tag?`${r.tag.label} · `:'';
+  msg(`Rep ${reps.length}: ${tagTxt}${r.total}/100 · ${cue}${rirTxt}`,r.tag?'bad':r.total>=85?'good':r.total<65?'bad':'');
+  flash={text:`Rep ${reps.length}: ${tagTxt}${r.total}/100 · ${cue}${rirTxt}`,col:r.tag?'rgba(217,138,0,.92)':r.total>=85?'rgba(31,157,85,.9)':r.total<65?'rgba(214,31,58,.9)':'rgba(0,0,0,.7)',until:r.at+2500};
   if(!timed&&!passby&&S.target!=='test'&&reps.length>=+S.target){msg(`Set complete: ${reps.length} ${ex.unit||'reps'}. Opening your results…`,'good');say(`${r.total}. ${cue}. Set complete.`);
     if(mode==='file')video.pause();setTimeout(()=>{if(run)finish()},2200);return}
-  say(`${r.total}. ${cue}`+(r.rir&&r.rir.n<=2?`. ${r.rir.n===0?'Near failure':r.rir.n+' in reserve'}`:''));
+  say((r.tag?`${r.tag.label}. `:'')+`${r.total}. ${cue}`+(r.rir&&r.rir.n<=2?`. ${r.rir.n===0?'Near failure':r.rir.n+' in reserve'}`:''));
 }
 
 function stop(){run=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.pause();try{wake&&wake.release()}catch{}wake=null}
@@ -891,10 +893,13 @@ function results(){
   const total=Math.round(reps.reduce((a,r)=>a+r.total,0)/n);
   $('#ringT').textContent=total;requestAnimationFrame(()=>$('#ringV').style.strokeDashoffset=326.7*(1-total/100));
   $('#ringV').style.stroke=col(total/100);
-  const cov=reps.reduce((a,r)=>a+(r.cov??1),0)/n;
-  $('#resGrade').textContent=cov<.6?'Partly measured':total>=90?'Excellent':total>=75?'Solid':total>=60?'Needs work':'Fix the basics first';
+  const cov=reps.reduce((a,r)=>a+(r.cov??1),0)/n,shortReps=reps.filter(r=>r.tag).length;
+  $('#resGrade').textContent=cov<.6?'Partly measured':shortReps&&total>=75?`${n-shortReps} of ${n} full reps`:total>=90?'Excellent':total>=75?'Solid':total>=60?'Needs work':'Fix the basics first';
   const unit=ex.unit||'reps',rate=Math.round(n*60/dur);
   $('#resSub').textContent=timed?`${ex.name} · ${passby?`pass-by, ${dur} s in shot`:`${dur} s timed set`} · ${n} ${unit} (${rate} a minute)`:S.target==='test'?`${ex.name} · 10RM test · ${n} ${unit}`:`${ex.name} · ${n} of ${target} ${unit}${n<target?' (stopped early)':''} · scored for your proportions`;
+  const tagged=reps.filter(r=>r.tag),tagCounts={};tagged.forEach(r=>{tagCounts[r.tag.label]=(tagCounts[r.tag.label]||0)+1});
+  const tagSummary=tagged.length?`${n-tagged.length} full, ${Object.entries(tagCounts).map(([k,v])=>`${v} ${k.toLowerCase()}`).join(', ')}`:'';
+  if(tagSummary)$('#resSub').textContent+=` (${tagSummary})`;
   if(cl)$('#resSub').textContent=cl.name+' · '+$('#resSub').textContent.replace('scored for your proportions','scored for their build');
   const top=[...rows].sort((a,b)=>b.lost-a.lost).filter(r=>r.lost>=2.5).slice(0,3);
   $('#fixes').innerHTML=top.length?top.map((r,i)=>`<div class="fix"><h3>${i+1}. ${esc(r.worst.cue)} <span class="mut small" style="font-family:Inter">(+${Math.round(r.lost)} pts available)</span></h3><p class="small mut">${esc(r.c.label)} — worst on rep ${r.wi+1}: ${esc(r.worst.val)}</p><p>${esc(r.c.fix)}</p><p><b>Drill:</b> ${esc(r.c.drill)}</p></div>`).join('')
@@ -902,6 +907,9 @@ function results(){
   // overall verdict
   const T=reps.map(r=>r.total),bi=T.indexOf(Math.max(...T)),wi=T.indexOf(Math.min(...T)),spread=T[bi]-T[wi];
   const lines=[cov<.6?`Only ${Math.round(cov*100)}% of the checks could be measured because key joints were hidden (usually behind a plate), so treat this score with caution. Film 30–45° off side-on so the plates clear the arms, or use dumbbells.`:total>=90?'Excellent form across the set.':total>=75?'Solid form, with a couple of things to tidy up.':total>=60?'Form needs work. Fix the points below before adding weight.':'Form breaks down a lot. Lower the load and rebuild the movement pattern first.'];
+  if(tagged.length){const why={};tagged.forEach(r=>why[r.tag.label]=r.tag.why);
+    if(total>=75)lines[0]='Good positions, but not every rep reached full range.';
+    lines.push(`${n-tagged.length} of ${n} ${unit} were full reps; ${Object.entries(tagCounts).map(([k,v])=>`${v} ${k.toLowerCase()} (${why[k]})`).join(' and ')}.`)}
   if(timed)lines.push(`${n} ${unit} in ${dur} s${passby?' in shot':''}, a rate of ${rate} a minute.`);
   if(top.length)lines.push(`The biggest gain is ${top[0].c.label.toLowerCase()}: “${top[0].worst.cue}”.`);
   if(n>=3)lines.push(spread<=8?'Very consistent from rep to rep.':spread<=18?'Fairly consistent from rep to rep.':`Inconsistent: scores ranged from ${T[wi]} to ${T[bi]}.`);
@@ -932,7 +940,7 @@ function results(){
     +(reps.some(r=>r.hidUp>.3)?`<p class="note">A shoulder, elbow or wrist was hidden for part of the set (usually by a plate). Checks that need that joint were left out of the score when it couldn’t be seen. Filming 30–45° off side-on, or using dumbbells, keeps more joints in view.</p>`:'')
     +(reps.length&&reps[0].yaw?`<p class="note">The camera was about ${Math.round(reps[0].yaw)}° off side-on. Angles and distances were corrected for this${reps[0].yaw>=45?', but beyond 45° the correction is less reliable, so aim for 15–40°':''}.</p>`:'')
     +(reps.some(r=>r.hid>.3)?`<p class="note">Feet were hidden for part of the set (for example behind the plates), so ankle positions were estimated and foot-based checks were left out of the score. For the most accurate readings, film from slightly in front of side-on (15–30°) so the feet are visible.</p>`:'');
-  $('#chips').innerHTML=reps.map((r,i)=>`<span class="chip" style="background:${col(r.total/100)}"><small>Rep ${i+1}</small>${r.total}</span>`).join('');
+  $('#chips').innerHTML=reps.map((r,i)=>`<span class="chip" style="background:${col(r.total/100)}${r.tag?';outline:3px dashed var(--amb);outline-offset:2px':''}"><small>Rep ${i+1}${r.tag?' · '+esc(r.tag.label):''}</small>${r.total}</span>`).join('');
   // progress against this client's previous sets of the same lift
   if(cl){const prev=cl.history.filter(h=>h.ex===exKey&&(h.view||null)===(ex.viewMode||null));
     if(prev.length){const last=prev[0],best=prev.reduce((m,h)=>h.score>m.score?h:m,prev[0]),d=total-last.score;
@@ -940,7 +948,7 @@ function results(){
     else $('#progNote').innerHTML=`First ${esc(ex.name.toLowerCase())} set for <b>${esc(cl.name)}</b>. Saved to their history.`;
     $('#progNote').hidden=false}
   else{$('#progNote').innerHTML='Guest mode: this set isn’t saved. Add or pick a client on the home screen to track progress.';$('#progNote').hidden=false}
-  sessionRec={id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),date:new Date().toISOString(),ex:exKey,yaw:yawLock||0,cov:Math.round(cov*100),view:ex.viewMode||null,lr:lrLines.length?lrLines:null,name:ex.name+(ex.viewMode?` (${ex.viewMode} view)`:''),score:total,n,unit,timed:timed?dur:0,passby:!!passby,rate:timed?rate:null,
+  sessionRec={id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),date:new Date().toISOString(),ex:exKey,tags:tagSummary||null,yaw:yawLock||0,cov:Math.round(cov*100),view:ex.viewMode||null,lr:lrLines.length?lrLines:null,name:ex.name+(ex.viewMode?` (${ex.viewMode} view)`:''),score:total,n,unit,timed:timed?dur:0,passby:!!passby,rate:timed?rate:null,
     rir:(rirOn()&&!testMode()&&lastRep&&lastRep.rir)?lastRep.rir.label:null,best:T[bi],worst:T[wi],top:top.map(r=>r.worst.cue),crit:rows.map(r=>[r.c.id,r.avg==null?null:Math.round(r.avg*100)])};
   summaryText=(cl?cl.name+' · ':'')+`${ex.name}: ${total}/100 ${timed?`(${dur} s timed set, ${n} ${unit})`:`over ${n} ${unit}`}\n${lines.join(' ')}\n\n`+(good.length?`Good: ${good.map(r=>r.c.label).join(', ')}\n`:'')+rows.map(r=>`${r.c.label}: ${Math.round(r.pts)}/${r.c.w}`).join('\n')+(effTips.length&&effOn?`\nRace efficiency: ${effTips.map(x=>x.h).join('; ')}`:'')+(rirOn()&&!testMode()&&lastRep&&lastRep.rir?`\nEstimated reps in reserve at the end: ${lastRep.rir.label}`:'')+(lrLines.length?`\nLeft vs right: ${lrLines.join('; ')}`:'')+(top.length?`\nNeeds improving: ${top.map(r=>`${r.c.label} (${r.worst.cue})`).join('; ')}`:'');
 }

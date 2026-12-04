@@ -22,6 +22,7 @@
    ecc               'down' = lowering happens while the signal drops (squat);
                      'up'   = lowering happens on the way back (curl, press, hip thrust)
    show(f)           live text under the lift name
+   classify(R)       optional: label a rep that isn't a full rep, e.g. {label:'Nearly', why:'chin just short of the bar'}
    criteria          the checks; a score that returns NaN means 'couldn't measure' and is left out (others rescaled); the weights (w) must add up to 100.
                      score(R) returns 0–1; lin(x, good, bad) gives 1 at `good`, 0 at `bad`, a straight line between
                      val(R)  short text of what was measured (shown in the results)
@@ -306,7 +307,7 @@ window.EXERCISES={
    {id:'ratio',label:'Rhythm',w:10,score:R=>{const d=R.ecc||.01,rec=(R.T[R.T.length-1]-R.T[R.b])/1000;return lin(rec/d,1.3,.7)},val:R=>{const d=R.ecc||.01,rec=(R.T[R.T.length-1]-R.T[R.b])/1000;return `recovery ${(rec/d).toFixed(1)}× the pull`},cue:'Quick pull, controlled return',
     fix:'Fast, powerful pull down and a smoother rise back up.',drill:'Rate-capped intervals.'}]},
 
- pullup:{order:10.5,figure:{lines:[[[50,30],[50,56],[52,74],[50,92]],[[50,30],[44,18],[42,6]],[[50,30],[56,18],[58,6]],[[20,6],[80,6]]],head:[50,22],floor:99,thin:[3]},
+ pullup:{order:10.5,classify:R=>{const x=mx(R.F,'noseUp');if(!Number.isFinite(x)||x>=.2)return null;return x>=-.1?{label:'Nearly',why:'chin just short of the bar'}:{label:'Half rep',why:'chin well short of the bar'}},figure:{lines:[[[50,30],[50,56],[52,74],[50,92]],[[50,30],[44,18],[42,6]],[[50,30],[56,18],[58,6]],[[20,6],[80,6]]],head:[50,22],floor:99,thin:[3]},
   name:'Pull-up / chin-up',view:'Side-on, portrait, 3–4 m back so the bar and feet are in shot',signal:f=>f.elbow,enter:25,minRange:50,ecc:'up',show:f=>`Elbow ${r0(f.elbow)}°`,
   criteria:[
    {id:'chin',label:'Chin over the bar',w:30,score:R=>lin(mx(R.F,'noseUp'),.2,-.1),val:R=>{const x=mx(R.F,'noseUp');return x>=.2?'chin cleared the bar':x>=0?'nose reached the bar but chin stayed below':'chin stayed below the bar'},cue:'Chin over the bar',
@@ -351,6 +352,16 @@ window.EXERCISES={
     fix:'Pushing through the legs to start the pull turns it into a rowing stroke. Keep the knees softly bent and fixed.',drill:'Lighter weight; brace before each pull.'},
    {id:'tempo',label:'Controlled return',w:15,score:R=>lin(R.ecc,1.2,.4),val:R=>`${R.ecc.toFixed(1)} s on the return (aim ≥ 1.2 s)`,cue:'Control the return',
     fix:'Don’t let the stack yank the arms forward; control the weight back to the stretch.',drill:'2 s return on every rep.'}]},
+
+ stepup:{order:9.5,figure:{lines:[[[52,26],[52,52],[66,58],[70,70],[78,70]],[[52,52],[46,72],[42,90],[50,92]],[[52,26],[56,40],[54,52]],[[60,70],[90,70],[90,92],[60,92],[60,70]]],head:[54,16],floor:92,thin:[3]},
+  name:'Step-up',view:'Side-on, whole body and box in shot',signal:f=>f.hipY*100,enter:15,minRange:25,ecc:'up',show:f=>`Knees ${r0(f.knee)}° / ${r0(f.kneeB)}°`,
+  criteria:[
+   {id:'tall',label:'Stand tall on the box',w:35,score:R=>lin(Math.min(R.bf.hip,Math.max(R.bf.knee,R.bf.kneeB)),168,148),val:R=>`hips ${r0(R.bf.hip)}°, standing knee ${r0(Math.max(R.bf.knee,R.bf.kneeB))}° at the top`,cue:'Stand all the way up on the box',
+    fix:'Finish each rep standing tall on the box: hip and knee of the working leg fully straight, glute squeezed.',drill:'Pause 1 s standing tall on the box before stepping down.'},
+   {id:'torso',label:'Chest up, leg does the work',w:30,score:R=>lin(mx(R.F,'lean'),R.ctx.allowL+12,R.ctx.allowL+35),val:R=>`${r0(mx(R.F,'lean'))}° forward lean (your limit ${R.ctx.allowL+12}°)`,cue:'Chest up, drive through the front heel',
+    fix:'A small forward lean helps the glutes, but folding over and swinging up means the back leg or momentum is doing the work.',drill:'Lower box height until they can drive up with the chest tall; push through the heel of the foot on the box.'},
+   {id:'lower',label:'Controlled step down',w:35,score:R=>lin(R.ecc,1.5,.5),val:R=>`${R.ecc.toFixed(1)} s stepping down (aim ≥ 1.5 s)`,cue:'Step down slowly',
+    fix:'Lowering slowly on the working leg builds as much strength as the step up. Dropping off the box wastes it and is hard on the knee.',drill:'Step-downs: 3 s lowering, lightly tapping the floor with the other heel.'}]},
 
  // ───────────── Dumbbell versions (film straight side-on, or up to ~15° off) ─────────────
  dbgoblet:{order:2,figure:{lines:[[[50,32],[30,58],[58,61],[50,86],[63,88]],[[50,32],[60,40],[58,33]],[[52,26],[62,26],[62,36],[52,36],[52,26]]],head:[52,23],floor:92,thin:[2]},
@@ -593,6 +604,8 @@ FV.centred=w=>({id:'centred',label:'Body centred under the bar',w,score:R=>lin(d
    cue:R=>`Stay centred, you pull to the ${toward(R,sgn(R,'shiftBar','fBar'))}`,fix:'Drifting to one side means one arm (or lat) is doing more of the work.',drill:'Single-arm lat pulldowns and single-arm rows starting with the weaker side; slow pull-ups watching your chin stay central.'});
 X.pullup.front={view:'square-on, front or back, portrait, bar and feet in shot',signal:f=>f.wrUp,enter:20,minRange:50,ecc:'up',show:f=>`Tilt ${r0(f.shTilt*100)}%`,
   criteria:[{...FV.shoulders(30),label:'Shoulders level (pulling evenly)'},FV.centred(25),FV.lean(25),{...X.pullup.criteria.find(c=>c.id==='tempo'),w:20}]};
+X.stepup.front={view:'square-on, box and whole body in shot',signal:f=>f.hipYF,enter:15,minRange:25,ecc:'up',show:f=>`Hip tilt ${r0(f.hipTilt*100)}%`,
+  criteria:[{...FV.knees(35),label:'Working knee tracks over the foot'},{...FV.hips(35),label:'Hips level (glute medius control)'},FV.lean(15),{...X.stepup.criteria.find(c=>c.id==='lower'),w:15}]};
 X.wallball.front={view:'square-on, facing the wall target behind the phone',signal:f=>f.hipH,enter:15,minRange:25,ecc:'down',show:f=>`Shift ${r0(f.shift*100)}%`,
   criteria:[FV.shift(30),FV.knees(30),FV.hips(15),FV.lean(15),{...X.wallball.criteria.find(c=>c.id==='rhythm'),w:10}]};
 })();
