@@ -34,6 +34,8 @@ h1{font-size:clamp(40px,9vw,56px);letter-spacing:.5px}h2{font-size:28px;margin-b
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:12px;margin-top:16px}
 .ex{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 12px 14px;text-align:left;color:var(--ink);cursor:pointer;font:inherit;display:flex;flex-direction:column;gap:4px}
 .ex.dim{opacity:.5}
+.ex .mus{font:600 13px Inter,sans-serif;color:var(--red);font-style:normal;line-height:1.3}
+.ex svg{background:#fff;border-radius:12px}
 .ex:active{transform:scale(.98)}.ex svg{width:100%;height:auto;aspect-ratio:1;display:block}
 .ex b{font:700 22px "Barlow Condensed",sans-serif}.ex span{font-size:13px;color:var(--mut);line-height:1.35}
 button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offset:2px}
@@ -231,6 +233,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
 </main>
 
 <script src="exercises.js"></script>
+<script src="anatomy.js"></script>
 <script type="module">
 {
 //#LOGIC-START
@@ -381,7 +384,7 @@ function scoreRep(ex,frames,ctx){
 const EX=window.EXERCISES;
 //#LOGIC-END
 
-const figSvg=k=>{const fg=EX[k].figure||{lines:[],head:[50,20],floor:92},FIG={[k]:fg.lines},HEAD={[k]:fg.head};return `<svg viewBox="0 0 100 100" aria-hidden="true"><line x1="4" y1="${fg.floor??92}" x2="96" y2="${fg.floor??92}" stroke="var(--line)" stroke-width="2"/>${FIG[k].map((pl,i)=>`<polyline points="${pl.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${i===0?'var(--red)':'currentColor'}" stroke-width="${(fg.thin||[]).includes(i)?3:5}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}<circle cx="${HEAD[k][0]}" cy="${HEAD[k][1]}" r="6" fill="currentColor"/>${FIG[k].filter((_,i)=>!(fg.thin||[]).includes(i)).flat().map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.4" fill="var(--bg)" stroke="currentColor" stroke-width="1.5"/>`).join('')}</svg>`};
+const figSvg=k=>{if(EX[k]&&EX[k].anatomy&&window.FormCoachAnatomy)return window.FormCoachAnatomy.anatomySVG(EX[k].anatomy);const fg=EX[k].figure||{lines:[],head:[50,20],floor:92},FIG={[k]:fg.lines},HEAD={[k]:fg.head};return `<svg viewBox="0 0 100 100" aria-hidden="true"><line x1="4" y1="${fg.floor??92}" x2="96" y2="${fg.floor??92}" stroke="var(--line)" stroke-width="2"/>${FIG[k].map((pl,i)=>`<polyline points="${pl.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${i===0?'var(--red)':'currentColor'}" stroke-width="${(fg.thin||[]).includes(i)?3:5}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}<circle cx="${HEAD[k][0]}" cy="${HEAD[k][1]}" r="6" fill="currentColor"/>${FIG[k].filter((_,i)=>!(fg.thin||[]).includes(i)).flat().map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.4" fill="var(--bg)" stroke="currentColor" stroke-width="1.5"/>`).join('')}</svg>`};
 
 const $=s=>document.querySelector(s);
 const col=v=>v>=.85?'var(--ok)':v>=.6?'var(--amb)':'var(--red)';
@@ -407,7 +410,7 @@ function renderGrid(){
   document.querySelectorAll('#tabSeg button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===S.tab));
   $('#tabNote').textContent=NOTES[S.tab];$('#repWrap').hidden=S.tab==='hyrox';$('#durWrap').hidden=S.tab!=='hyrox';$('#filmWrap').hidden=S.tab!=='hyrox';
   const list=Object.entries(EX).filter(([k,e])=>(e.group||'gym')===S.tab).sort((a,b)=>(a[1].order??99)-(b[1].order??99));
-  const card=([k,e])=>{const off=S.view!=='side'&&!e.front;return`<button class="ex${off?' dim':''}" data-k="${k}">${figSvg(k)}<b>${e.name}</b><span>${off?'Side view only':e.frontOnly?`Front or back view: ${e.front.view}`:S.view!=='side'?`${S.view==='front'?'Front':'Back'} view: ${e.front.view}`:e.view}</span></button>`};
+  const card=([k,e])=>{const off=S.view!=='side'&&!e.front;return`<button class="ex${off?' dim':''}" data-k="${k}">${figSvg(k)}<b>${e.name}</b>${e.anatomy&&e.anatomy.m?`<em class="mus">${e.anatomy.m}</em>`:''}<span>${off?'Side view only':e.frontOnly?`Front or back view: ${e.front.view}`:S.view!=='side'?`${S.view==='front'?'Front':'Back'} view: ${e.front.view}`:e.view}</span></button>`};
   if(S.tab==='hyrox'){$('#grid').innerHTML=`<div class="grid">${list.map(card).join('')}</div>`;return}
   // gym lifts grouped by body part, in expandable sections that remember being open
   const open=new Set(S.openParts||['Legs']);
