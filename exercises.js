@@ -320,6 +320,38 @@ window.EXERCISES={
    {id:'tempo',label:'Control on the way down',w:20,score:R=>lin(R.ecc,1.5,.5),val:R=>`${R.ecc.toFixed(1)} s lowering (aim ≥ 1.5 s)`,cue:'Lower slowly',
     fix:'Dropping off the top wastes the strongest part of the rep for building strength.',drill:'3 s negatives; if you can’t do full reps yet, band-assisted pull-ups with slow lowering.'}]},
 
+ inclinebench:{order:8.5,figure:{lines:[[[32,42],[54,66],[70,60],[74,84],[82,84]],[[32,42],[34,27],[30,12]],[[20,12],[42,12]],[[28,48],[58,74]],[[56,74],[56,86]]],head:[26,35],floor:86,thin:[2,3,4]},
+  name:'Incline bench press',view:'Side-on at bench height. Dumbbells film best; with a barbell stand 30–40° towards the feet',signal:f=>f.elbow,enter:20,minRange:40,ecc:'down',show:f=>`Elbow ${r0(f.elbow)}° · Incline ${r0(90-Math.abs(f.lean))}°`,
+  criteria:[
+   {id:'depth',label:'Lower to the upper chest',w:25,score:R=>lin(mn(R.F,'elbow'),90,120),val:R=>`elbows ${r0(mn(R.F,'elbow'))}° at the bottom`,cue:'Touch the upper chest',
+    fix:'Bring the bar or dumbbells down to the upper chest, just below the collarbones, every rep.',drill:'1 s paused incline presses at a moderate weight.'},
+   {id:'forearm',label:'Forearms vertical at the bottom',w:20,score:R=>lin(R.bf.foreV,15,35),val:R=>`forearms ${r0(R.bf.foreV)}° off vertical`,cue:'Stack wrists over elbows',
+    fix:'At the bottom the wrists should sit straight above the elbows. On an incline, a bar touching too low (mid-chest) tips the forearms.',drill:'Film side-on and move the touch point up towards the collarbones.'},
+   {id:'top',label:'Finish over the shoulders',w:15,score:R=>lin(Math.abs(R.after[iMax(R.after,'elbow')].wrSh),.3,.7),val:R=>`${Math.abs(R.after[iMax(R.after,'elbow')].wrSh)<.3?'finished over':'finished away from'} the shoulders`,cue:'Press up over your shoulders',
+    fix:'Press straight up so the weight finishes above the shoulder joints, not out over the face or the stomach.',drill:'Light tempo sets focusing on the finishing position.'},
+   {id:'lockout',label:'Full lockout',w:15,score:R=>lin(mx(R.after,'elbow'),165,145),val:R=>`elbows ${r0(mx(R.after,'elbow'))}° at the top`,cue:'Lock it out',
+    fix:'Finish every rep with straight arms.',drill:'Pause 1 s at the top.'},
+   {id:'glutes',label:'Glutes and back stay on the bench',w:10,score:R=>lin(mx(R.F,'hipY')-mn(R.F,'hipY'),.05,.15),val:R=>(mx(R.F,'hipY')-mn(R.F,'hipY'))>.08?'hips lifted off the bench':'hips stayed down',cue:'Keep glutes on the bench',
+    fix:'Lifting the hips flattens the incline and turns it into a flat press.',drill:'Set the feet, squeeze the glutes into the seat, then press.'},
+   {id:'tempo',label:'Control on the way down',w:15,score:R=>lin(R.ecc,1.2,.4),val:R=>`${R.ecc.toFixed(1)} s lowering (aim ≥ 1.2 s)`,cue:'Slow the lowering',
+    fix:'Lower under control rather than bouncing off the chest.',drill:'2 s lowering on every rep.'}]},
+
+ cablerow:{order:10.2,figure:{lines:[[[32,44],[30,72],[54,62],[74,72],[78,64]],[[32,44],[22,54],[40,56]],[[40,56],[94,56]],[[80,54],[84,78]],[[16,78],[44,78]]],head:[34,34],floor:86,thin:[2,3,4]},
+  name:'Seated cable row',view:'Side-on, phone level with the athlete’s chest, cable stack out of the way',signal:f=>f.elbow,enter:25,minRange:45,ecc:'up',show:f=>`Elbow ${r0(f.elbow)}° · Torso ${r0(f.lean)}°`,
+  criteria:[
+   {id:'still',label:'Torso stays still',w:25,score:R=>lin(mx(R.F,'lean')-mn(R.F,'lean'),8,20),val:R=>`torso rocked ${r0(mx(R.F,'lean')-mn(R.F,'lean'))}° during the rep`,cue:'Sit tall, stop rocking',
+    fix:'Rocking back and forth uses momentum and the lower back instead of the lats and mid-back. A little forward reach at the start is fine; a big swing isn’t.',drill:'Drop the weight 10–20% and pause 1 s with the handle at the stomach.'},
+   {id:'sittall',label:'No leaning back at the finish',w:15,score:R=>lin(-mn(R.F,'lean'),5,20),val:R=>`${r0(Math.max(0,-mn(R.F,'lean')))}° behind vertical at the finish`,cue:'Don’t lean back',
+    fix:'Finish sitting tall with the chest up. Leaning back to finish the pull means the weight is too heavy.',drill:'Chest-supported rows to learn the pull without the lean.'},
+   {id:'pull',label:'Pull all the way in',w:20,score:R=>lin(mn(R.F,'elbow'),80,110),val:R=>`elbows close to ${r0(mn(R.F,'elbow'))}°`,cue:'Pull to your belly button',
+    fix:'Bring the handle to the lower ribs or belly button with the elbows driving back past the body and the shoulder blades squeezed.',drill:'1 s squeeze at the finish of every rep.'},
+   {id:'stretch',label:'Full stretch',w:15,score:R=>lin(Math.min(mx(R.F.slice(0,6),'elbow'),mx(R.F.slice(-6),'elbow')),160,135),val:R=>`arms open to ${r0(Math.min(mx(R.F.slice(0,6),'elbow'),mx(R.F.slice(-6),'elbow')))}°`,cue:'Let the arms straighten fully',
+    fix:'Let the arms straighten and the shoulder blades move forward at the start of each rep for full range.',drill:'Slow 2 s return to the stretch.'},
+   {id:'legs',label:'Legs stay still',w:10,score:R=>lin(mx(R.F,'knee')-mn(R.F,'knee'),8,20),val:R=>`knees moved ${r0(mx(R.F,'knee')-mn(R.F,'knee'))}°`,cue:'Don’t push with the legs',
+    fix:'Pushing through the legs to start the pull turns it into a rowing stroke. Keep the knees softly bent and fixed.',drill:'Lighter weight; brace before each pull.'},
+   {id:'tempo',label:'Controlled return',w:15,score:R=>lin(R.ecc,1.2,.4),val:R=>`${R.ecc.toFixed(1)} s on the return (aim ≥ 1.2 s)`,cue:'Control the return',
+    fix:'Don’t let the stack yank the arms forward; control the weight back to the stretch.',drill:'2 s return on every rep.'}]},
+
  // ───────────── Dumbbell versions (film straight side-on, or up to ~15° off) ─────────────
  dbgoblet:{order:2,figure:{lines:[[[50,32],[30,58],[58,61],[50,86],[63,88]],[[50,32],[60,40],[58,33]],[[52,26],[62,26],[62,36],[52,36],[52,26]]],head:[52,23],floor:92,thin:[2]},
   name:'Goblet squat',view:'Side-on (0–15°), one dumbbell held at the chest',signal:f=>f.knee,enter:20,minRange:30,ecc:'down',show:f=>`Knee ${r0(f.knee)}° · Lean ${r0(f.lean)}°`,
