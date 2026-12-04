@@ -370,7 +370,7 @@ function scoreRep(ex,frames,ctx){
 const EX=window.EXERCISES;
 //#LOGIC-END
 
-const figSvg=k=>{const fg=EX[k].figure||{lines:[],head:[50,20],floor:92},FIG={[k]:fg.lines},HEAD={[k]:fg.head};return `<svg viewBox="0 0 100 100" aria-hidden="true"><line x1="4" y1="${fg.floor??92}" x2="96" y2="${fg.floor??92}" stroke="var(--line)" stroke-width="2"/>${FIG[k].map((pl,i)=>`<polyline points="${pl.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${i===0?'var(--red)':'currentColor'}" stroke-width="${(fg.thin||[]).includes(i)?3:5}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}<circle cx="${HEAD[k][0]}" cy="${HEAD[k][1]}" r="6" fill="currentColor"/>${FIG[k].flat().map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.4" fill="var(--bg)" stroke="currentColor" stroke-width="1.5"/>`).join('')}</svg>`};
+const figSvg=k=>{const fg=EX[k].figure||{lines:[],head:[50,20],floor:92},FIG={[k]:fg.lines},HEAD={[k]:fg.head};return `<svg viewBox="0 0 100 100" aria-hidden="true"><line x1="4" y1="${fg.floor??92}" x2="96" y2="${fg.floor??92}" stroke="var(--line)" stroke-width="2"/>${FIG[k].map((pl,i)=>`<polyline points="${pl.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${i===0?'var(--red)':'currentColor'}" stroke-width="${(fg.thin||[]).includes(i)?3:5}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}<circle cx="${HEAD[k][0]}" cy="${HEAD[k][1]}" r="6" fill="currentColor"/>${FIG[k].filter((_,i)=>!(fg.thin||[]).includes(i)).flat().map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.4" fill="var(--bg)" stroke="currentColor" stroke-width="1.5"/>`).join('')}</svg>`};
 
 const $=s=>document.querySelector(s);
 const col=v=>v>=.85?'var(--ok)':v>=.6?'var(--amb)':'var(--red)';
