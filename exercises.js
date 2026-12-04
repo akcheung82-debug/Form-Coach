@@ -427,6 +427,126 @@ window.EXERCISES={
    {id:'tempo',label:'Control on the way down',w:10,score:R=>lin(R.ecc,1.2,.4),val:R=>`${R.ecc.toFixed(1)} s lowering (aim ≥ 1.2 s)`,cue:'Slow the lowering',
     fix:'Lower the dumbbells under control.',drill:'2 s lowering on every rep.'}]},
 
+ // ───────────── Machines, cables and accessories ─────────────
+ pushdown:{part:'Arms',order:12.1,figure:{lines:[[[48,30],[48,58],[48,74],[48,90],[58,90]],[[48,30],[50,46],[53,62]],[[53,62],[74,6]],[[74,4],[88,4],[88,92]]],head:[50,20],floor:92,thin:[2,3]},
+  name:'Tricep pushdown',view:'Side-on, cable machine to one side of the athlete',signal:f=>180-f.elbow,enter:20,minRange:45,ecc:'up',show:f=>`Elbow ${r0(f.elbow)}°`,
+  criteria:[
+   {id:'lockout',label:'Full lockout',w:25,score:R=>lin(mx(R.F,'elbow'),165,145),val:R=>`elbows straighten to ${r0(mx(R.F,'elbow'))}°`,cue:'Lock the arms out',
+    fix:'Push all the way down until the arms are straight and squeeze the triceps.',drill:'1 s squeeze at the bottom of each rep.'},
+   {id:'pinned',label:'Elbows pinned to the sides',w:25,score:R=>lin(mx(R.F,'shFlex')-mn(R.F,'shFlex'),10,30),val:R=>`upper arms moved ${r0(mx(R.F,'shFlex')-mn(R.F,'shFlex'))}°`,cue:'Pin your elbows',
+    fix:'If the elbows drift forward and back, the shoulders and lats take over. Only the forearms should move.',drill:'Lighter weight; imagine a towel trapped under each armpit.'},
+   {id:'range',label:'Full range at the top',w:15,score:R=>lin(mn(R.F,'elbow'),90,120),val:R=>`elbows bend to ${r0(mn(R.F,'elbow'))}° at the top`,cue:'Let the hands come up higher',
+    fix:'Let the hands come up to about chest height so the triceps work through a full range.',drill:'Slow return to 90° or less each rep.'},
+   {id:'still',label:'Torso still',w:20,score:R=>lin(mx(R.F,'lean')-mn(R.F,'lean'),5,15),val:R=>`torso rocked ${r0(mx(R.F,'lean')-mn(R.F,'lean'))}°`,cue:'Stay still, no leaning in',
+    fix:'Leaning over the bar to push it down uses body weight instead of triceps.',drill:'Stand tall with a slight forward lean you hold the whole set.'},
+   {id:'tempo',label:'Control on the way back',w:15,score:R=>lin(R.ecc,1.2,0.4),val:R=>`${R.ecc.toFixed(1)} s on the way up (aim ≥ 1.2 s)`,cue:'Slow it down',fix:'Control the weight back rather than letting the cable or dumbbell pull you.',drill:'2 s on the way back for every rep.'}]},
+
+ facepull:{part:'Shoulders',order:6.5,figure:{lines:[[[48,30],[48,58],[48,74],[48,90],[58,90]],[[48,30],[38,24],[52,18]],[[52,18],[94,22]],[[94,4],[94,92]]],head:[47,17],floor:92,thin:[2,3]},
+  name:'Cable face pull',view:'Side-on, rope at upper-chest to face height',signal:f=>f.elbow,enter:25,minRange:45,ecc:'up',show:f=>`Elbow ${r0(f.elbow)}° · Arm ${r0(f.shFlex)}°`,
+  criteria:[
+   {id:'high',label:'Elbows high',w:25,score:R=>lin(R.bf.shFlex,75,50),val:R=>`upper arm ${r0(R.bf.shFlex)}° from the torso at the finish (aim ~90°)`,cue:'Elbows up, level with the shoulders',
+    fix:'Keep the elbows high, around shoulder height, so the rear delts and upper back do the work. Dropping them turns it into a row.',drill:'Lighter weight; pause with elbows high and hands by the ears.'},
+   {id:'face',label:'Pull to the face',w:20,score:R=>lin(R.bf.shWr,-.1,.4),val:R=>R.bf.shWr<=0?'hands reached face height':'hands finished below face height',cue:'Pull the rope to your forehead',
+    fix:'Pull the rope towards the forehead, hands finishing beside the ears.',drill:'Cue “show your biceps” at the finish.'},
+   {id:'pull',label:'Full pull',w:20,score:R=>lin(mn(R.F,'elbow'),80,110),val:R=>`elbows bend to ${r0(mn(R.F,'elbow'))}°`,cue:'Pull all the way back',
+    fix:'Finish with the shoulder blades squeezed and hands back level with the ears.',drill:'1 s squeeze at the finish.'},
+   {id:'still',label:'Torso still',w:20,score:R=>lin(mx(R.F,'lean')-mn(R.F,'lean'),5,15),val:R=>`torso rocked ${r0(mx(R.F,'lean')-mn(R.F,'lean'))}°`,cue:'Don’t lean back',
+    fix:'Leaning back to pull uses body weight; the shoulders should do the work.',drill:'Staggered stance, brace, and drop the weight.'},
+   {id:'tempo',label:'Control on the way back',w:15,score:R=>lin(R.ecc,1.2,0.4),val:R=>`${R.ecc.toFixed(1)} s on the way back (aim ≥ 1.2 s)`,cue:'Slow it down',fix:'Control the weight back rather than letting the cable or dumbbell pull you.',drill:'2 s on the way back for every rep.'}]},
+
+ legcurl:{part:'Glutes & hamstrings',order:4.5,figure:{lines:[[[20,56],[52,58],[72,58],[64,36]],[[14,64],[80,64]],[[22,64],[22,84]],[[72,64],[72,84]]],head:[12,53],floor:84,thin:[1,2,3]},
+  name:'Lying leg curl',view:'Side-on to the machine, phone at pad height',signal:f=>f.knee,enter:25,minRange:45,ecc:'up',show:f=>`Knee ${r0(f.knee)}°`,
+  criteria:[
+   {id:'curl',label:'Full curl',w:30,score:R=>lin(mn(R.F,'knee'),70,100),val:R=>`knees bend to ${r0(mn(R.F,'knee'))}°`,cue:'Curl all the way up',
+    fix:'Bring the pad as close to the glutes as you can and squeeze the hamstrings.',drill:'1 s squeeze at the top; drop the weight if you can’t reach it.'},
+   {id:'ext',label:'Full extension',w:20,score:R=>lin(Math.min(mx(R.F.slice(0,6),'knee'),mx(R.F.slice(-6),'knee')),160,135),val:R=>`knees open to ${r0(Math.min(mx(R.F.slice(0,6),'knee'),mx(R.F.slice(-6),'knee')))}°`,cue:'Straighten the legs fully',
+    fix:'Let the legs straighten (without slamming the stack) for the full stretch.',drill:'Slow 2 s lowering to straight.'},
+   {id:'hips',label:'Hips pressed into the pad',w:25,score:R=>lin(mx(R.F,'hip')-mn(R.F,'hip'),8,20),val:R=>`hips moved ${r0(mx(R.F,'hip')-mn(R.F,'hip'))}°`,cue:'Keep your hips down',
+    fix:'Hips lifting off the pad means the lower back and momentum are helping. Keep the hips pinned.',drill:'Squeeze the glutes into the pad and lighten the load.'},
+   {id:'tempo',label:'Slow lowering',w:25,score:R=>lin(R.ecc,1.5,.5),val:R=>`${R.ecc.toFixed(1)} s lowering (aim ≥ 1.5 s)`,cue:'Lower slowly',
+    fix:'The lowering builds the hamstrings as much as the curl.',drill:'3 s lowering on every rep.'}]},
+
+ legext:{part:'Legs',order:4.5,figure:{lines:[[[40,30],[40,60],[62,60],[84,54]],[[30,66],[64,66]],[[38,66],[38,88]],[[33,22],[33,66]]],head:[42,20],floor:88,thin:[1,2,3]},
+  name:'Seated leg extension',view:'Side-on to the machine, phone at seat height',signal:f=>180-f.knee,enter:20,minRange:45,ecc:'up',show:f=>`Knee ${r0(f.knee)}°`,
+  criteria:[
+   {id:'lockout',label:'Full extension',w:30,score:R=>lin(mx(R.F,'knee'),170,150),val:R=>`knees straighten to ${r0(mx(R.F,'knee'))}°`,cue:'Straighten the legs fully',
+    fix:'Extend until the legs are straight and squeeze the quads.',drill:'1 s squeeze at the top.'},
+   {id:'squeeze',label:'Squeeze at the top',w:15,score:R=>lin(holdTime(R,f=>f.knee>=162),.5,.05),val:R=>`${holdTime(R,f=>f.knee>=162).toFixed(1)} s at the top`,cue:'Hold the squeeze',
+    fix:'Pausing at the top makes the quads do the work instead of momentum.',drill:'Pause 1 s at full extension.'},
+   {id:'range',label:'Full range at the bottom',w:15,score:R=>lin(mn(R.F,'knee'),95,115),val:R=>`knees bend to ${r0(mn(R.F,'knee'))}°`,cue:'Lower all the way',
+    fix:'Let the pad come back to about 90° each rep.',drill:'Slow lowering to the start position.'},
+   {id:'seat',label:'Stay back in the seat',w:20,score:R=>lin(mx(R.F,'hip')-mn(R.F,'hip'),8,20),val:R=>`hips moved ${r0(mx(R.F,'hip')-mn(R.F,'hip'))}°`,cue:'Sit back, no swinging',
+    fix:'Hips lifting or the body rocking means momentum is doing the work.',drill:'Hold the handles and keep the back on the pad.'},
+   {id:'tempo',label:'Slow lowering',w:20,score:R=>lin(R.ecc,1.5,.5),val:R=>`${R.ecc.toFixed(1)} s lowering (aim ≥ 1.5 s)`,cue:'Lower slowly',
+    fix:'Don’t let the stack drop.',drill:'2–3 s lowering.'}]},
+
+ lateral:{part:'Shoulders',order:6.3,frontOnly:true,figure:{lines:[[[50,30],[50,58],[46,74],[46,90]],[[50,58],[54,74],[54,90]],[[50,30],[26,30]],[[50,30],[74,30]],[[20,27],[26,27],[26,33],[20,33],[20,27]],[[74,27],[80,27],[80,33],[74,33],[74,27]]],head:[50,20],floor:92,thin:[4,5]},
+  name:'Lateral raise',view:'front or back on, square to the phone, arms in shot',signal:f=>180-(f.abdL+f.abdR)/2,enter:15,minRange:40,ecc:'up',show:f=>`Arms ${r0(f.abdL)}° / ${r0(f.abdR)}°`,
+  front:{view:'square-on, arms and whole body in shot',signal:f=>180-(f.abdL+f.abdR)/2,enter:15,minRange:40,ecc:'up',show:f=>`Arms ${r0(f.abdL)}° / ${r0(f.abdR)}°`,criteria:[
+   {id:'height',label:'Raise to shoulder height',w:25,score:R=>{const x=mx(R.F.map(f=>({v:(f.abdL+f.abdR)/2})),'v');return lin(x,80,55)*lin(x,105,125)},val:R=>`arms reach ${r0(mx(R.F.map(f=>({v:(f.abdL+f.abdR)/2})),'v'))}° (aim 80–100°)`,cue:'Raise to shoulder height',
+    fix:'Raise until the arms are about level with the shoulders. Going much higher shifts the work to the traps.',drill:'Lighter dumbbells; pause 1 s at shoulder height.'},
+   {id:'even',label:'Both arms even',w:25,score:R=>lin(Math.max(...R.F.map(f=>Math.abs(f.abdL-f.abdR))),8,22),val:R=>{const j=R.F.reduce((b,f)=>Math.abs(f.abdL-f.abdR)>Math.abs(b.abdL-b.abdR)?f:b,R.F[0]),d=j.abdL-j.abdR,front=R.ctx.view==='front',low=(d>0)===front?'left':'right';return Math.abs(d)<6?'arms stayed level':`${low} arm lagged by ${r0(Math.abs(d))}°`},cue:'Raise both arms evenly',
+    fix:'One arm lagging is usually a strength or shoulder-mobility difference between sides.',drill:'Single-arm lateral raises starting with the weaker side; match its reps on the other side.'},
+   {id:'still',label:'No swinging',w:20,score:R=>{const v=R.F.map(f=>f.tlen).filter(Number.isFinite);return v.length?lin((Math.max(...v)-Math.min(...v))/((Math.max(...v)+Math.min(...v))/2),.06,.18):NaN},val:R=>{const v=R.F.map(f=>f.tlen).filter(Number.isFinite),x=v.length?(Math.max(...v)-Math.min(...v))/((Math.max(...v)+Math.min(...v))/2):0;return x<=.06?'body stayed still':'body bobbed or swung to lift the weights'},cue:'No swinging, stand still',
+    fix:'Swinging the body or bending the knees to start the raise uses momentum instead of the side delts.',drill:'Seated or chest-supported lateral raises with a lighter weight.'},
+   {id:'elbow',label:'Soft, fixed elbows',w:15,score:R=>lin(Math.min(mn(R.F,'elbL'),mn(R.F,'elbR')),150,120),val:R=>`elbows bend to ${r0(Math.min(mn(R.F,'elbL'),mn(R.F,'elbR')))}°`,cue:'Keep a soft, fixed elbow',
+    fix:'A slight fixed bend is ideal. Bending the elbows more as you lift shortens the lever and turns it into an upright row.',drill:'Lead with the elbows and keep the angle locked.'},
+   {id:'tempo',label:'Slow lowering',w:15,score:R=>lin(R.ecc,1.5,.5),val:R=>`${R.ecc.toFixed(1)} s lowering (aim ≥ 1.5 s)`,cue:'Lower slowly',fix:'Control the dumbbells down.',drill:'2–3 s lowering.'}]},
+  criteria:[]},
+
+ pulldown:{part:'Back',order:10.3,figure:{lines:[[[48,40],[46,66],[68,64],[68,86]],[[48,40],[38,30],[42,18]],[[28,18],[62,18]],[[45,18],[45,2]],[[62,58],[76,58]]],head:[50,30],floor:90,thin:[2,3,4]},
+  name:'Lat pulldown',view:'Side-on, phone at chest height',signal:f=>f.elbow,enter:25,minRange:50,ecc:'up',show:f=>`Elbow ${r0(f.elbow)}° · Lean ${r0(f.lean)}°`,
+  criteria:[
+   {id:'chest',label:'Bar to the upper chest',w:25,score:R=>lin(R.bf.shWr,0,-.5),val:R=>R.bf.shWr>=0?'hands reached upper-chest height':'bar stopped above the chest',cue:'Pull to your upper chest',
+    fix:'Pull until the bar reaches the top of the chest, elbows driving down to the sides.',drill:'1 s pause with the bar at the chest.'},
+   {id:'stretch',label:'Full stretch at the top',w:20,score:R=>lin(Math.min(mx(R.F.slice(0,6),'elbow'),mx(R.F.slice(-6),'elbow')),160,135),val:R=>`arms open to ${r0(Math.min(mx(R.F.slice(0,6),'elbow'),mx(R.F.slice(-6),'elbow')))}°`,cue:'Let the arms go straight',
+    fix:'Let the arms straighten and the lats stretch at the top of every rep.',drill:'Slow 2 s return to a full stretch.'},
+   {id:'lean',label:'Limited lean back',w:20,score:R=>lin(-mn(R.F,'lean'),20,35),val:R=>`${r0(Math.max(0,-mn(R.F,'lean')))}° behind vertical`,cue:'Don’t lean back so far',
+    fix:'A slight lean back (up to about 20°) is fine; much more turns it into a row.',drill:'Lighter weight, chest up, lean set before the pull.'},
+   {id:'still',label:'No swinging',w:20,score:R=>lin(mx(R.F,'lean')-mn(R.F,'lean'),10,25),val:R=>`torso rocked ${r0(mx(R.F,'lean')-mn(R.F,'lean'))}°`,cue:'Stay still, no momentum',
+    fix:'Rocking back to start each rep uses momentum.',drill:'Hold your lean fixed for the whole set.'},
+   {id:'tempo',label:'Control on the way back',w:15,score:R=>lin(R.ecc,1.5,0.5),val:R=>`${R.ecc.toFixed(1)} s on the way up (aim ≥ 1.5 s)`,cue:'Slow it down',fix:'Control the weight back rather than letting the cable or dumbbell pull you.',drill:'2 s on the way back for every rep.'}]},
+
+ situp:{part:'Core',order:20,figure:{lines:[[[30,52],[46,78],[62,62],[76,80],[84,80]],[[30,52],[38,58],[34,48]]],head:[24,44],floor:82},
+  name:'Sit-up',view:'Side-on, phone at floor level',signal:f=>f.hip,enter:20,minRange:40,ecc:'up',show:f=>`Hip ${r0(f.hip)}°`,
+  criteria:[
+   {id:'up',label:'All the way up',w:30,score:R=>lin(mn(R.F,'hip'),70,100),val:R=>`hips close to ${r0(mn(R.F,'hip'))}° at the top`,cue:'Come all the way up',
+    fix:'Sit up until the chest is close to the knees.',drill:'If you can’t reach the top yet, use assisted sit-ups (arms reaching forward) or a decline.'},
+   {id:'down',label:'All the way down',w:20,score:R=>lin(Math.min(Math.abs(R.F[0].lean),Math.abs(R.F[R.F.length-1].lean)),75,55),val:R=>`shoulders lowered to ${r0(Math.min(Math.abs(R.F[0].lean),Math.abs(R.F[R.F.length-1].lean)))}° from upright`,cue:'Lower all the way down',
+    fix:'Lower until the shoulders reach the floor for a full rep.',drill:'Slow 2 s lowering.'},
+   {id:'neck',label:'No pulling on the neck',w:20,score:R=>lin(mx(R.F,'neck')-mn(R.F,'neck'),15,35),val:R=>`head moved ${r0(mx(R.F,'neck')-mn(R.F,'neck'))}° relative to the trunk`,cue:'Don’t pull on your neck',
+    fix:'Yanking the head forward strains the neck. Keep the chin tucked and lead with the chest.',drill:'Arms crossed on the chest, or fingertips lightly behind the ears without pulling.'},
+   {id:'feet',label:'Feet stay down',w:10,score:R=>lin(mx(R.F,'knee')-mn(R.F,'knee'),10,25),val:R=>`knees moved ${r0(mx(R.F,'knee')-mn(R.F,'knee'))}°`,cue:'Keep the feet planted',
+    fix:'Feet lifting means momentum or hip flexors are taking over.',drill:'Anchor the feet or slow the reps down.'},
+   {id:'tempo',label:'Controlled lowering',w:20,score:R=>lin(R.ecc,1.2,.4),val:R=>`${R.ecc.toFixed(1)} s lowering (aim ≥ 1.2 s)`,cue:'Lower slowly',
+    fix:'Dropping back down skips half the work.',drill:'2 s lowering on every rep.'}]},
+
+ frenchpress:{part:'Arms',order:12.2,figure:{lines:[[[48,32],[48,58],[48,74],[48,90],[58,90]],[[48,32],[50,14],[40,22]],[[33,18],[41,18],[41,26],[33,26],[33,18]]],head:[54,26],floor:92,thin:[2]},
+  name:'French press (dumbbell)',view:'Side-on, standing or seated, dumbbell overhead',signal:f=>f.elbow,enter:25,minRange:50,ecc:'down',show:f=>`Elbow ${r0(f.elbow)}° · Arm ${r0(f.shFlex)}°`,
+  criteria:[
+   {id:'depth',label:'Full stretch behind the head',w:25,score:R=>lin(mn(R.F,'elbow'),60,90),val:R=>`elbows bend to ${r0(mn(R.F,'elbow'))}°`,cue:'Lower further behind your head',
+    fix:'Lower the dumbbell behind the head until the elbows are well bent; the stretched position is where the long head of the triceps grows.',drill:'Lighter weight with a 1 s pause in the stretch.'},
+   {id:'lockout',label:'Full lockout',w:20,score:R=>lin(mx(R.F,'elbow'),165,145),val:R=>`elbows straighten to ${r0(mx(R.F,'elbow'))}°`,cue:'Lock out overhead',
+    fix:'Straighten the arms fully at the top.',drill:'Squeeze 1 s at the top.'},
+   {id:'elbows',label:'Elbows up and still',w:25,score:R=>lin(mn(R.F,'shFlex'),150,125)*lin(mx(R.F,'shFlex')-mn(R.F,'shFlex'),12,30),val:R=>`upper arms ${r0(mn(R.F,'shFlex'))}–${r0(mx(R.F,'shFlex'))}° from the torso`,cue:'Keep the elbows pointing up',
+    fix:'The upper arms should stay vertical by the head; only the forearms move. Elbows dropping forward turns it into a pullover.',drill:'Seated with back support; lighter dumbbell.'},
+   {id:'lean',label:'No arching back',w:15,score:R=>lin(-mn(R.F,'lean'),5,15),val:R=>`${r0(Math.max(0,-mn(R.F,'lean')))}° lean back`,cue:'Ribs down, don’t arch',
+    fix:'Leaning back to get the weight up loads the lower back.',drill:'Brace, squeeze the glutes, or sit with back support.'},
+   {id:'tempo',label:'Slow lowering',w:15,score:R=>lin(R.ecc,1.5,.5),val:R=>`${R.ecc.toFixed(1)} s lowering (aim ≥ 1.5 s)`,cue:'Lower slowly',fix:'Control the dumbbell into the stretch.',drill:'2–3 s lowering.'}]},
+
+ cableohext:{part:'Arms',order:12.3,figure:{lines:[[[52,32],[48,58],[46,74],[42,90],[52,90]],[[52,32],[52,16],[66,12]],[[66,12],[10,30]],[[8,4],[8,92]]],head:[57,24],floor:92,thin:[2,3]},
+  name:'Cable overhead tricep extension (rope)',view:'Side-on, facing away from the cable',signal:f=>180-f.elbow,enter:20,minRange:45,ecc:'up',show:f=>`Elbow ${r0(f.elbow)}° · Arm ${r0(f.shFlex)}°`,
+  criteria:[
+   {id:'lockout',label:'Full lockout',w:25,score:R=>lin(mx(R.F,'elbow'),165,145),val:R=>`elbows straighten to ${r0(mx(R.F,'elbow'))}°`,cue:'Lock the arms out',
+    fix:'Extend until the arms are straight and spread the rope ends at the finish.',drill:'1 s squeeze at full extension.'},
+   {id:'stretch',label:'Full stretch',w:20,score:R=>lin(mn(R.F,'elbow'),60,90),val:R=>`elbows bend to ${r0(mn(R.F,'elbow'))}° behind the head`,cue:'Let the hands go back further',
+    fix:'Let the rope travel back behind the head for a deep triceps stretch.',drill:'Slow 2 s return into the stretch.'},
+   {id:'elbows',label:'Elbows still by the head',w:25,score:R=>lin(mx(R.F,'shFlex')-mn(R.F,'shFlex'),12,30),val:R=>`upper arms moved ${r0(mx(R.F,'shFlex')-mn(R.F,'shFlex'))}°`,cue:'Pin the elbows by your head',
+    fix:'The upper arms should stay fixed beside the head; only the forearms move.',drill:'Lighter weight; staggered stance and brace.'},
+   {id:'still',label:'Torso still',w:15,score:R=>lin(mx(R.F,'lean')-mn(R.F,'lean'),5,15),val:R=>`torso rocked ${r0(mx(R.F,'lean')-mn(R.F,'lean'))}°`,cue:'Stay still, don’t lunge forward',
+    fix:'Leaning forward with each rep uses body weight.',drill:'Set a staggered stance and hold the lean.'},
+   {id:'tempo',label:'Control on the way back',w:15,score:R=>lin(R.ecc,1.5,0.5),val:R=>`${R.ecc.toFixed(1)} s on the way back (aim ≥ 1.5 s)`,cue:'Slow it down',fix:'Control the weight back rather than letting the cable or dumbbell pull you.',drill:'2 s on the way back for every rep.'}]},
+
  // ───────────── Hyrox stations (race order) ─────────────
  sledpush:{travel:true,efficiency:m=>{const t=[];
    if(m.crit('low')<.8||m.crit('line')<.8)t.push({h:'Lower and longer',p:'A lower body angle with a straight line from head to driving heel sends your force forward into the sled instead of down into the floor. Same effort, more distance.'});
@@ -607,6 +727,8 @@ X.pullup.front={view:'square-on, front or back, portrait, bar and feet in shot',
   criteria:[{...FV.shoulders(30),label:'Shoulders level (pulling evenly)'},FV.centred(25),FV.lean(25),{...X.pullup.criteria.find(c=>c.id==='tempo'),w:20}]};
 X.stepup.front={view:'square-on, box and whole body in shot',signal:f=>f.hipYF,enter:15,minRange:25,ecc:'up',show:f=>`Hip tilt ${r0(f.hipTilt*100)}%`,
   criteria:[{...FV.knees(35),label:'Working knee tracks over the foot'},{...FV.hips(35),label:'Hips level (glute medius control)'},FV.lean(15),{...X.stepup.criteria.find(c=>c.id==='lower'),w:15}]};
+X.pulldown.front={view:'square-on, facing the phone, bar and body in shot',signal:f=>f.wrUp,enter:20,minRange:50,ecc:'up',show:f=>`Tilt ${r0(f.shTilt*100)}%`,
+  criteria:[{...FV.bar(30),label:'Bar level, pulling evenly'},FV.shoulders(30),FV.lean(25),{...X.pulldown.criteria.find(c=>c.id==='tempo'),w:15}]};
 X.wallball.front={view:'square-on, facing the wall target behind the phone',signal:f=>f.hipH,enter:15,minRange:25,ecc:'down',show:f=>`Shift ${r0(f.shift*100)}%`,
   criteria:[FV.shift(30),FV.knees(30),FV.hips(15),FV.lean(15),{...X.wallball.criteria.find(c=>c.id==='rhythm'),w:10}]};
 })();

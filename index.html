@@ -310,11 +310,11 @@ function features(P,o={}){
 // so a back view (where trackers sometimes swap left and right) still reads correctly.
 function featuresFront(P){
   const pair=(a,b)=>P[a].x<=P[b].x?[P[a],P[b]]:[P[b],P[a]]; // [picture-left, picture-right]
-  const [hL,hR]=pair(23,24),[kL,kR]=pair(25,26),[aL,aR]=pair(27,28),[sL,sR]=pair(11,12),[wL,wR]=pair(15,16);
+  const [hL,hR]=pair(23,24),[kL,kR]=pair(25,26),[aL,aR]=pair(27,28),[sL,sR]=pair(11,12),[wL,wR]=pair(15,16),[eL,eR]=pair(13,14);
   const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2}),H=mid(hL,hR),Sm=mid(sL,sR),A=mid(aL,aR),Wm=mid(wL,wR);
   const torso=dist(Sm,H)||1,hipW=Math.max(hR.x-hL.x,torso*.25),shW=Math.max(sR.x-sL.x,torso*.4);
   const ids=[11,12,23,24,25,26,27,28];
-  return{front:true,side:'l',noseUp:fin(P[0].v,1)>=.5?(Wm.y-P[0].y)/torso:NaN,hipYF:H.y/torso*100,wHip:(hR.x-hL.x)/torso,wSh:(sR.x-sL.x)/torso,vis:ids.reduce((s,i)=>s+fin(P[i].v,1),0)/ids.length,
+  return{front:true,side:'l',abdL:ang(hL,sL,eL),abdR:ang(hR,sR,eR),elbL:ang(sL,eL,wL),elbR:ang(sR,eR,wR),tlen:torso/shW,noseUp:fin(P[0].v,1)>=.5?(Wm.y-P[0].y)/torso:NaN,hipYF:H.y/torso*100,wHip:(hR.x-hL.x)/torso,wSh:(sR.x-sL.x)/torso,vis:ids.reduce((s,i)=>s+fin(P[i].v,1),0)/ids.length,
     hipH:(A.y-H.y)/torso*100,shH:(A.y-Sm.y)/torso*100,wrUp:(Sm.y-Wm.y)/torso*100,
     shift:(H.x-A.x)/hipW,shiftBar:(H.x-Wm.x)/hipW,hipTilt:(hL.y-hR.y)/hipW,shTilt:(sL.y-sR.y)/shW,
     lean:Math.atan2(Sm.x-H.x,H.y-Sm.y)*D,wrTilt:(wL.y-wR.y)/torso,
@@ -402,12 +402,12 @@ function segInit(id,key){const el=$(id);const paint=()=>el.querySelectorAll('but
 segInit('#srcSeg','src');segInit('#camSeg','cam');segInit('#accSeg','acc');segInit('#voiceSeg','voice');segInit('#repSeg','target');segInit('#durSeg','dur');segInit('#recSeg','rec');segInit('#filmSeg','film');segInit('#viewSeg','view');$('#viewSeg').addEventListener('click',()=>setTimeout(renderGrid));
 
 const NOTES={gym:'Strength and conditioning lifts. Film side-on.',hyrox:'In race order. Timed sets: every stride, pull, stroke or rep in the time is scored. Sled push, burpee broad jumps, farmers carry and sandbag lunges use the filming option: pass-by scores the athlete as they move through the shot.'};
-const PARTS=['Legs','Glutes & hamstrings','Chest','Back','Shoulders','Arms','Conditioning','Other'];
+const PARTS=['Legs','Glutes & hamstrings','Chest','Back','Shoulders','Arms','Core','Conditioning','Other'];
 function renderGrid(){
   document.querySelectorAll('#tabSeg button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===S.tab));
   $('#tabNote').textContent=NOTES[S.tab];$('#repWrap').hidden=S.tab==='hyrox';$('#durWrap').hidden=S.tab!=='hyrox';$('#filmWrap').hidden=S.tab!=='hyrox';
   const list=Object.entries(EX).filter(([k,e])=>(e.group||'gym')===S.tab).sort((a,b)=>(a[1].order??99)-(b[1].order??99));
-  const card=([k,e])=>{const off=S.view!=='side'&&!e.front;return`<button class="ex${off?' dim':''}" data-k="${k}">${figSvg(k)}<b>${e.name}</b><span>${off?'Side view only':S.view!=='side'?`${S.view==='front'?'Front':'Back'} view: ${e.front.view}`:e.view}</span></button>`};
+  const card=([k,e])=>{const off=S.view!=='side'&&!e.front;return`<button class="ex${off?' dim':''}" data-k="${k}">${figSvg(k)}<b>${e.name}</b><span>${off?'Side view only':e.frontOnly?`Front or back view: ${e.front.view}`:S.view!=='side'?`${S.view==='front'?'Front':'Back'} view: ${e.front.view}`:e.view}</span></button>`};
   if(S.tab==='hyrox'){$('#grid').innerHTML=`<div class="grid">${list.map(card).join('')}</div>`;return}
   // gym lifts grouped by body part, in expandable sections that remember being open
   const open=new Set(S.openParts||['Legs']);
@@ -544,6 +544,7 @@ async function openCam(){
 }
 
 function sessionEx(base){
+  if(base.frontOnly)return{...base,...base.front,view:base.front.view,viewMode:S.view==='back'?'back':'front',front:undefined};
   if(S.view!=='side'&&base.front)return{...base,...base.front,view:base.front.view,viewMode:S.view,front:undefined};
   if(!(base.travel&&S.film==='follow'))return base;
   const cs=base.criteria.filter(c=>!c.still),sum=cs.reduce((a,c)=>a+c.w,0);let left=100;
