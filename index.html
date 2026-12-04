@@ -142,7 +142,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
     <div class="panel">
       <h3>How to film</h3>
       <ol class="steps">
-        <li>Portrait or landscape both work. Landscape suits moving stations and wide stances; portrait suits standing lifts. Phone side-on to you, about hip height, 2–3 m away. Whole body in shot, head to feet. For left–right imbalances (hip shift, knee cave, uneven hips or bar), switch Camera view to Front or Back and face the phone square-on.</li>
+        <li>Portrait or landscape both work. Phone side-on to you, about hip height, 2–3 m away. With barbells, standing the phone 15–40° towards the athlete’s front keeps the plates off the joints; the app measures that angle and corrects for it. Whole body in shot, head to feet. For left–right imbalances (hip shift, knee cave, uneven hips or bar), switch Camera view to Front or Back and face the phone square-on.</li>
         <li>Stand still in your start position for a second — it measures your torso, thigh, shin and arm lengths.</li>
         <li>Do your reps. Each one is scored as you finish it, and after your chosen number of reps (3, 5 or 10) the results page opens automatically. For a 10RM test, the set runs until the athlete stops; results open 8 s after the last rep.</li>
       </ol>
@@ -236,19 +236,43 @@ const KEY=['sh','hip','kn','an','el'];
 
 // o.face: facing direction locked for the set; o.tib: this athlete's shin ÷ thigh ratio (for estimating a hidden ankle)
 function faceVote(P,s){ // +1 = facing picture-right. Head first (nose ahead of ear), feet only if clearly visible.
-  const nose=P[0],ear=P[SIDE[s].ear],he=P[SIDE[s].he],to=P[SIDE[s].to];
+  const nose=P[0],e1=P[7],e2=P[8],he=P[SIDE[s].he],to=P[SIDE[s].to];
+  // midpoint of both ears sits on the centre line like the nose, so turning the camera doesn't fool it
+  const ear=fin(e1.v,1)>.2&&fin(e2.v,1)>.2?{x:(e1.x+e2.x)/2,v:Math.max(e1.v,e2.v)}:P[SIDE[s].ear];
   if(fin(nose.v,1)>.5&&fin(ear.v,1)>.5&&Math.abs(nose.x-ear.x)>2)return Math.sign(nose.x-ear.x);
   if(fin(he.v,1)>.7&&fin(to.v,1)>.7&&Math.abs(to.x-he.x)>2)return Math.sign(to.x-he.x);
   return 0}
+// Estimated from how far apart the left and right shoulders and hips look, against this person's
+// own widths (measured in a front-view set) or typical ones. Works standing or lying (bench, push-up).
+const WIDTHS={sh:.7,hip:.45}; // shoulder / hip landmark width ÷ torso length, typical adult
+function yawEst(P,w=WIDTHS){
+  const mS={x:(P[11].x+P[12].x)/2,y:(P[11].y+P[12].y)/2},mH={x:(P[23].x+P[24].x)/2,y:(P[23].y+P[24].y)/2};
+  const dx=mS.x-mH.x,dy=mS.y-mH.y,sS=Math.abs(P[11].x-P[12].x),sH=Math.abs(P[23].x-P[24].x);
+  let best=0,bestE=Infinity;
+  for(let d=0;d<=60;d+=.5){const t=d/D,T=Math.hypot(dx/Math.cos(t),dy),e=(sS-w.sh*T*Math.sin(t))**2+(sH-w.hip*T*Math.sin(t))**2;if(e<bestE){bestE=e;best=d}}
+  return best}
+// Undo the turn: stretch picture-horizontal distances back to side-on size, then remove each joint's sideways
+// offset (near side towards the camera, far side away), which a turned camera mixes into the picture.
+// y.near = 'l' or 'r' (side nearest the camera), y.dir = which way that offset shows up in the picture.
+const HALF={7:'ear',8:'ear',11:'sh',12:'sh',13:'sh',14:'sh',15:'sh',16:'sh',23:'hip',24:'hip',25:'hip',26:'hip',27:'hip',28:'hip',29:'hip',30:'hip',31:'hip',32:'hip'};
+function unYaw(P,y,w=WIDTHS){
+  if(!y||!y.deg)return P;const c=Math.cos(y.deg/D),tn=Math.tan(y.deg/D),hx=(P[23].x+P[24].x)/2;
+  const Q=P.map(p=>({...p,x:hx+(p.x-hx)/c}));
+  const mS={x:(Q[11].x+Q[12].x)/2,y:(Q[11].y+Q[12].y)/2},mH={x:(Q[23].x+Q[24].x)/2,y:(Q[23].y+Q[24].y)/2},T=dist(mS,mH);
+  const half={ear:.3*T/2,sh:w.sh*T/2,hip:w.hip*T/2},nearSet=new Set(Object.values(SIDE[y.near]));
+  return Q.map((p,i)=>HALF[i]?{...p,x:p.x-(nearSet.has(i)?1:-1)*y.dir*half[HALF[i]]*tn}:p)}
 function features(P,o={}){
   const vs=s=>KEY.reduce((a,k)=>a+fin(P[SIDE[s][k]].v,1),0);
   const s=vs('l')>=vs('r')?'l':'r', oth=s==='l'?'r':'l';
-  const J=k=>P[SIDE[s][k]], K=k=>P[SIDE[oth][k]];
+  // a hidden near-side shoulder, elbow or wrist is swapped for the far-side one if that is clearly seen
+  const seen={},J0=k=>P[SIDE[s][k]],K=k=>P[SIDE[oth][k]],sub={};
+  for(const k of['sh','el','wr','ear']){const a=J0(k),b=K(k);if(fin(a.v,1)>=.5)seen[k]=true;else if(fin(b.v,1)>=.5){sub[k]=b;seen[k]=true}else seen[k]=false}
+  const J=k=>sub[k]||J0(k);
   const sh=J('sh'),hp=J('hip'),kn=J('kn');
   const face=o.face||faceVote(P,s)||1;
   const femur=dist(hp,kn)||1,tibR=o.tib||.94;
   // ankle: use it only if it is visible and sits where a shin can put it; otherwise estimate it under the knee
-  const ankleOK=(a,k,f)=>fin(a.v,1)>=.5&&a.y>k.y&&dist(a,k)/f>tibR*.7&&dist(a,k)/f<tibR*1.35;
+  const ankleOK=(a,k,f)=>fin(a.v,1)>=.5&&a.y>k.y&&dist(a,k)/f>tibR*.6&&dist(a,k)/f<tibR*1.7;
   const estA=(k,f)=>({x:k.x,y:k.y+f*tibR,v:0});
   const aOK=ankleOK(J('an'),kn,femur),an=aOK?J('an'):estA(kn,femur);
   const femB=dist(K('hip'),K('kn'))||1,bOK=ankleOK(K('an'),K('kn'),femB),anB=bOK?K('an'):estA(K('kn'),femB);
@@ -258,7 +282,8 @@ function features(P,o={}){
   const dx=an.x-sh.x,lineY=Math.abs(dx)>1e-6?sh.y+(an.y-sh.y)*(hp.x-sh.x)/dx:hp.y;
   // wrist distance in front of the leg (thigh line above the knee, shin line below), in thigh lengths: needs no foot
   const seg=wr.y<kn.y?[hp,kn]:[kn,an],lx=seg[0].x+(seg[1].x-seg[0].x)*((wr.y-seg[0].y)/((seg[1].y-seg[0].y)||1));
-  return{side:s,face,vis:vs(s)/KEY.length,footOK,footOKB,ankleEst:!aOK,est:[...(!aOK?[[SIDE[s].an,an.x,an.y]]:[]),...(!bOK?[[SIDE[oth].an,anB.x,anB.y]]:[])],hideFoot:[...(footOK?[]:[SIDE[s].he,SIDE[s].to]),...(footOKB?[]:[SIDE[oth].he,SIDE[oth].to])],
+  const hidJ=['sh','el','wr'].filter(k=>!seen[k]);
+  return{side:s,face,vis:vs(s)/KEY.length,footOK,footOKB,ankleEst:!aOK,hidden:hidJ,hidIdx:hidJ.map(k=>SIDE[s][k]),earSeen:seen.ear,est:[...(!aOK?[[SIDE[s].an,an.x,an.y]]:[]),...(!bOK?[[SIDE[oth].an,anB.x,anB.y]]:[])],hideFoot:[...(footOK?[]:[SIDE[s].he,SIDE[s].to]),...(footOKB?[]:[SIDE[oth].he,SIDE[oth].to])],
     knee:ang(hp,kn,an),kneeB:ang(K('hip'),K('kn'),anB),hip:ang(sh,hp,kn),
     elbow:ang(sh,J('el'),wr),shFlex:ang(hp,sh,J('el')),
     lean:Math.atan2(face*(sh.x-hp.x),hp.y-sh.y)*D,
@@ -268,7 +293,7 @@ function features(P,o={}){
     heel:footOK?(J('to').y-J('he').y)/tibia:NaN,heelB:footOKB?(K('to').y-K('he').y)/(dist(K('kn'),anB)||1):NaN,
     sag:(hp.y-lineY)/torso,hipY:hp.y/torso,shWr:(wr.y-sh.y)/upper,foreV:Math.atan2(Math.abs(wr.x-J('el').x),Math.abs(wr.y-J('el').y))*D,shin:Math.atan2(face*(kn.x-an.x),an.y-kn.y)*D,wrSh:face*(wr.x-sh.x)/upper,neck:ang(J('ear'),sh,hp),
     knY:kn.y/tibia,knYB:K('kn').y/tibia,anY:an.y/tibia,anYB:anB.y/tibia,hipX:hp.x/torso,
-    seg:{torso,femur:aOK?femur:NaN,tibia:aOK?tibia:NaN,arm:upper+fore}};
+    seg:{torso:seen.sh?torso:NaN,femur:aOK?femur:NaN,tibia:aOK?tibia:NaN,arm:seen.sh&&seen.el&&seen.wr?upper+fore:NaN}};
 }
 
 // front / back view: left–right symmetry. Sides are worked out from the picture, not the tracker's labels,
@@ -279,7 +304,7 @@ function featuresFront(P){
   const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2}),H=mid(hL,hR),Sm=mid(sL,sR),A=mid(aL,aR),Wm=mid(wL,wR);
   const torso=dist(Sm,H)||1,hipW=Math.max(hR.x-hL.x,torso*.25),shW=Math.max(sR.x-sL.x,torso*.4);
   const ids=[11,12,23,24,25,26,27,28];
-  return{front:true,side:'l',vis:ids.reduce((s,i)=>s+fin(P[i].v,1),0)/ids.length,
+  return{front:true,side:'l',wHip:(hR.x-hL.x)/torso,wSh:(sR.x-sL.x)/torso,vis:ids.reduce((s,i)=>s+fin(P[i].v,1),0)/ids.length,
     hipH:(A.y-H.y)/torso*100,shH:(A.y-Sm.y)/torso*100,wrUp:(Sm.y-Wm.y)/torso*100,
     shift:(H.x-A.x)/hipW,hipTilt:(hL.y-hR.y)/hipW,shTilt:(sL.y-sR.y)/shW,
     lean:Math.atan2(Sm.x-H.x,H.y-Sm.y)*D,wrTilt:(wL.y-wR.y)/torso,
@@ -287,8 +312,8 @@ function featuresFront(P){
     seg:{torso,femur:NaN,tibia:NaN,arm:NaN},heel:NaN,heelB:NaN,neck:NaN,shFlex:NaN,hipY:NaN};
 }
 class Cal{
-  constructor(){this.b={torso:[],femur:[],tibia:[],arm:[],heel:[],heelB:[],neck:[],shFlex:[],hipY:[],shift:[],hipTilt:[],shTilt:[],lean:[],wrTilt:[],valgL:[],valgR:[],wrLeg:[],face:[]};this.n=0}
-  add(f){for(const k of['torso','femur','tibia','arm'])this.b[k].push(f.seg[k]);for(const k of['heel','heelB','neck','shFlex','hipY','shift','hipTilt','shTilt','lean','wrTilt','valgL','valgR','wrLeg'])this.b[k].push(f[k]);if(f.vote)this.b.face.push(f.vote);for(const k in this.b)if(this.b[k].length>90)this.b[k].shift();this.n++}
+  constructor(){this.b={torso:[],femur:[],tibia:[],arm:[],heel:[],heelB:[],neck:[],shFlex:[],hipY:[],shift:[],hipTilt:[],shTilt:[],lean:[],wrTilt:[],valgL:[],valgR:[],wrLeg:[],face:[],yaw:[],wHip:[],wSh:[]};this.n=0}
+  add(f){for(const k of['torso','femur','tibia','arm'])this.b[k].push(f.seg[k]);for(const k of['heel','heelB','neck','shFlex','hipY','shift','hipTilt','shTilt','lean','wrTilt','valgL','valgR','wrLeg','wHip','wSh'])this.b[k].push(f[k]);if(f.vote)this.b.face.push(f.vote);if(Number.isFinite(f.yawRaw))this.b.yaw.push(f.yawRaw);for(const k in this.b)if(this.b[k].length>90)this.b[k].shift();this.n++}
   get(k){return med(this.b[k])}
   ratios(){const t=this.get('torso');return{femur:this.get('femur')/t,tibia:this.get('tibia')/t,arm:this.get('arm')/t}}
 }
@@ -316,14 +341,18 @@ class Reps{
     return null}
 }
 
+const DEP={elbow:['sh','el','wr'],shFlex:['sh','el'],lean:['sh'],hip:['sh'],foreV:['el','wr'],wrLeg:['wr'],wrKnee:['wr'],wrSh:['sh','wr'],shWr:['sh','wr'],sag:['sh'],shFoot:['sh'],wrFoot:['wr'],neck:['sh']};
+function measured(f){ // copy of a frame with anything that relied on a hidden joint set to NaN
+  if(f.front||!f.hidden||!f.hidden.length)return f;const m={...f},h=new Set(f.hidden);
+  for(const k in DEP)if(DEP[k].some(j=>h.has(j)))m[k]=NaN;if(!f.earSeen)m.neck=NaN;return m}
 function scoreRep(ex,frames,ctx){
   let b=0;frames.forEach((x,i)=>{if(x.s<frames[b].s)b=i});
   const st=frames[0].s;let i0=frames.findIndex(x=>x.s<st-8);if(i0<0)i0=0;
   const ecc=(ex.ecc==='down'?frames[b].t-frames[i0].t:frames[frames.length-1].t-frames[b].t)/1000;
-  const F=frames.map(x=>x.f);
+  const F=frames.map(x=>measured(x.f));
   const R={F,T:frames.map(x=>x.t),b,ecc,gap:frames.gap,bf:F[b],after:F.slice(b),ctx};
   const parts=ex.criteria.map(c=>{let raw;try{raw=c.score(R)}catch{raw=NaN}
-    if(!Number.isFinite(raw))return{sc:null,pts:0,val:c.na||'not measured: feet hidden (e.g. behind the plates) or out of shot',cue:''};
+    if(!Number.isFinite(raw))return{sc:null,pts:0,val:c.na||'not measured: a joint it needs was hidden (e.g. behind a plate) or out of shot',cue:''};
     const sc=clamp(raw,0,1);return{sc,pts:c.w*sc,val:c.val(R),cue:typeof c.cue==='function'?c.cue(R):c.cue}});
   const wIn=ex.criteria.reduce((a,c,i)=>a+(parts[i].sc==null?0:c.w),0);
   // concentric (lifting) phase speed, in degrees of the rep signal per second
@@ -335,8 +364,8 @@ function scoreRep(ex,frames,ctx){
   let lr=null;
   if(F[0].front){const sg=(k,b)=>{let best=0;for(const f of F){const d=f[k]-(ctx[b]||0);if(Math.abs(d)>Math.abs(best))best=d}return best};
     lr={shift:sg('shift','fShift'),hip:sg('hipTilt','fHip'),sh:sg('shTilt','fSh'),lean:sg('lean','fLean'),wr:sg('wrTilt','fWr'),valgL:Math.max(...F.map(f=>f.valgL))-(ctx.fVL||0),valgR:Math.max(...F.map(f=>f.valgR))-(ctx.fVR||0)}}
-  const hid=F.filter(f=>f.ankleEst).length/F.length;
-  return{total:wIn?Math.round(parts.reduce((a,p)=>a+p.pts,0)/wIn*100):0,parts,gap:frames.gap,conc,vel,lr,hid};
+  const hid=F.filter(f=>f.ankleEst).length/F.length,hidUp=F.filter(f=>f.hidden&&f.hidden.length).length/F.length;
+  return{total:wIn?Math.round(parts.reduce((a,p)=>a+p.pts,0)/wIn*100):0,parts,gap:frames.gap,conc,vel,lr,hid,hidUp,yaw:ctx.yaw||0,cov:wIn/ex.criteria.reduce((a,c)=>a+c.w,0)};
 }
 const EX=window.EXERCISES;
 //#LOGIC-END
@@ -355,7 +384,7 @@ const BONES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23
 
 const video=$('#video'),cv=$('#cv'),g=cv.getContext('2d');
 let phase='cal',goAt=0,shown=0,actx=null;const beepLog=[];
-let faceLock=0,passby=false,passStart=0,lastSeen=0,timed=false,dur=30,endAt=null,warned=false,LM=null,run=false,stream=null,exKey='squat',ex=EX.squat,reps=[],det=null,cal=null,smooth=null,lastTs=0,mode='live',wake=null,lastRep=null;
+let faceLock=0,yawSide=null,yawLock=null,yawNote='',passby=false,passStart=0,lastSeen=0,timed=false,dur=30,endAt=null,warned=false,LM=null,run=false,stream=null,exKey='squat',ex=EX.squat,reps=[],det=null,cal=null,smooth=null,lastTs=0,mode='live',wake=null,lastRep=null;
 
 function segInit(id,key){const el=$(id);const paint=()=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[key]));
   el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.v;store.set('settings',S);paint()});paint()}
@@ -387,7 +416,7 @@ const guest={ratios:null,rir:{}};
 const client=()=>DB.list.find(c=>c.id===DB.current)||null;
 const who=()=>client()||guest;
 const getRatios=()=>who().ratios;
-function setRatios(r){who().ratios=r;if(client())saveDB()}
+function setRatios(r){who().ratios=r?{...(who().ratios||{}),...r}:null;if(client())saveDB()}
 function setRir(all){who().rir=all;if(client())saveDB()}
 const fmtD=iso=>{const d=new Date(iso);return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})};
 function renderClientBar(){
@@ -409,7 +438,7 @@ function renderClient(){
       <div class="trend" title="Last ${tr.length} sets, oldest first">${tr.map(h=>`<i style="height:${Math.max(6,Math.min(100,(h.score-40)/60*100))}%;background:${col(h.score/100)}"></i>`).join('')}</div>
       ${cal?`<p class="small mut" style="margin:0 0 8px">RIR calibrated ${esc(cal.date)}${cal.e1rm?` · est. 1RM ${cal.e1rm} kg, 10RM ${cal.e10} kg`:''}</p>`:''}
       ${EX[ek]?`<button class="btn ghost" data-film="${esc(ek)}" data-view="${esc(last.view||'side')}">Film ${esc(last.name)}</button>`:''}${last.lr?`<p class="small" style="margin:8px 0 0;color:var(--red)">${esc(last.lr.join('; '))}</p>`:''}</div>`}).join(''):'<p class="mut">No sets yet. Pick a lift on the home screen with this client selected.</p>';
-  $('#cSessions').innerHTML=c.history.slice(0,60).map(h=>`<div class="sess"><div><b>${esc(h.name)}</b><div class="small mut">${esc(fmtD(h.date))} · ${h.n} ${esc(h.unit)}${h.timed?` in ${h.timed} s`:''}${h.rir?` · RIR ${esc(h.rir)} at end`:''}${h.test?` · 10RM test${h.test.kg?` @ ${h.test.kg} kg`:''}`:''}${h.top&&h.top.length?`<br>Fix: ${esc(h.top.join('; '))}`:''}${h.lr?`<br><span style="color:var(--red)">${esc(h.lr.join('; '))}</span>`:''}</div></div><div class="sc" style="color:${col(h.score/100)}">${h.score}</div><button class="del" data-del="${esc(h.id)}" aria-label="Delete set">✕</button></div>`).join('')||'';
+  $('#cSessions').innerHTML=c.history.slice(0,60).map(h=>`<div class="sess"><div><b>${esc(h.name)}</b><div class="small mut">${esc(fmtD(h.date))} · ${h.n} ${esc(h.unit)}${h.timed?` in ${h.timed} s`:''}${h.rir?` · RIR ${esc(h.rir)} at end`:''}${h.cov!=null&&h.cov<60?` · partly measured (${h.cov}%)`:''}${h.yaw?` · camera ${Math.round(h.yaw)}° off side-on`:''}${h.test?` · 10RM test${h.test.kg?` @ ${h.test.kg} kg`:''}`:''}${h.top&&h.top.length?`<br>Fix: ${esc(h.top.join('; '))}`:''}${h.lr?`<br><span style="color:var(--red)">${esc(h.lr.join('; '))}</span>`:''}</div></div><div class="sc" style="color:${col(h.score/100)}">${h.score}</div><button class="del" data-del="${esc(h.id)}" aria-label="Delete set">✕</button></div>`).join('')||'';
 }
 $('#cLifts').onclick=e=>{const b=e.target.closest('[data-film]');if(!b)return;const k=b.dataset.film;S.view=b.dataset.view||'side';segInit('#viewSeg','view');S.tab=EX[k].group||'gym';store.set('settings',S);renderGrid();screen('home');pick(k)};
 $('#cSessions').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;
@@ -504,7 +533,7 @@ const inFrame=L=>[0,11,12,23,24,27,28].every(i=>L[i]&&L[i].x>.02&&L[i].x<.98&&L[
 async function start(m,file){
   ex=sessionEx(EX[exKey]);passby=!!(ex.travel&&S.film==='pass');passStart=0;lastSeen=0;
   mode=m;reps=[];lastRep=null;cal=new Cal();det=new Reps(ex);smooth=null;
-  phase='cal';shown=0;goAt=0;flash=null;faceLock=0;lastP=null;$('#count').hidden=true;if(rec)stopRec(false);
+  phase='cal';shown=0;goAt=0;flash=null;faceLock=0;yawLock=null;yawSide=null;yawNote='';lastP=null;$('#count').hidden=true;if(rec)stopRec(false);
   timed=(ex.group==='hyrox')&&!passby;dur=+S.dur;endAt=null;warned=false;$('#hudTime').hidden=!timed;$('#hudTime').textContent=fmtT(dur);
   $('#hudEx').textContent=ex.name+(ex.viewMode?` · ${ex.viewMode}`:'');$('#hudAng').textContent=client()?client().name:'Guest';$('#hudReps').textContent=(timed||passby||S.target==='test')?'0':`0/${S.target}`;$('#hudUnit').textContent=ex.unit||'reps';$('#hudScore').textContent='–';$('#flip').hidden=m!=='live';
   screen('live');say('');
@@ -576,7 +605,14 @@ function handle(res,t){
   else{const r=ratiosNow(),tib=Number.isFinite(r.tibia/r.femur)?clamp(r.tibia/r.femur,.75,1.15):.94;
     const s0=(()=>{const vs=s=>KEY.reduce((a,k)=>a+fin(P[SIDE[s][k]].v,1),0);return vs('l')>=vs('r')?'l':'r'})(),vote=faceVote(P,s0);
     if(!faceLock&&cal&&cal.b.face.length>=12){const sum=cal.b.face.reduce((a,b)=>a+b,0);if(Math.abs(sum)>=6)faceLock=Math.sign(sum)}
-    f=features(P,{face:faceLock||vote||1,tib});f.vote=vote;}
+    const wr=getRatios()||{},W={sh:Number.isFinite(wr.wSh)?wr.wSh:WIDTHS.sh,hip:Number.isFinite(wr.wHip)?wr.wHip:WIDTHS.hip};
+    if(yawLock==null&&cal&&cal.b.yaw.length>=12){const y=med(cal.b.yaw);yawLock=y>=8?Math.min(y,50):0;
+      if(yawLock){const vs=sd=>KEY.reduce((a,k)=>a+fin(P[SIDE[sd][k]].v,1),0),near=vs('l')>=vs('r')?'l':'r',far=near==='l'?'r':'l';
+        yawSide={near,dir:Math.sign(P[SIDE[near].hip].x-P[SIDE[far].hip].x+P[SIDE[near].sh].x-P[SIDE[far].sh].x)||1}}
+      if(yawLock&&phase!=='live')yawNote=`Camera about ${Math.round(yawLock)}° off side-on: angles corrected for it.`}
+    const yawRaw=det&&det.state==='top'?yawEst(P,W):NaN,Pc=yawLock?unYaw(P,{deg:yawLock,...yawSide},W):P,c=yawLock?Math.cos(yawLock/D):1,hx=(P[23].x+P[24].x)/2;
+    f=features(Pc,{face:faceLock||vote||1,tib});f.vote=vote;f.yawRaw=yawRaw;
+    if(yawLock&&f.est)f.est=f.est.map(([i,x,y])=>[i,hx+(x-hx)*c,y]);}
   draw(g,P,f);lastP=P;lastF=f;
   $('#hudAng').textContent=ex.show(f);
   if(passby){
@@ -591,6 +627,7 @@ function handle(res,t){
   if(f.vis<.5){msg(ex.viewMode?`Stand square-on (${ex.viewMode==='front'?'facing the phone':'back to the phone'}) with your whole body in shot`:'Turn side-on so your whole body is in shot');return}
   if(det.state==='top')cal.add(f);
   if(!timed&&reps.length>=+S.target)return;
+  if(yawNote&&cal.n>=15&&phase!=='live'){$('#hudAng').textContent=`${Math.round(yawLock)}° off side-on · corrected`}
   if(cal.n<15){msg(timed?`Hold still in your start position. The ${dur} s timer starts once you’re measured…`:'Hold still in your start position — measuring you…');return}
   if(phase==='cal'){if(mode==='file'){phase='live';goAt=0;startRec();if(timed)endAt=t+dur*1000;msg('Measured. Scoring the video…','good')}else{phase='count';goAt=t+3000;shown=0;msg('Get ready…');startRec();countCheck(t);return}}
   if(phase!=='live')return;
@@ -598,7 +635,7 @@ function handle(res,t){
   if(done){const r=scoreRep(ex,done,ctxNow());r.at=t;onRep(r)}
 }
 function ratiosNow(){return cal&&cal.n>=15&&Number.isFinite(cal.ratios().femur)?cal.ratios():(getRatios()||TYPICAL)}
-function ctxNow(){const r=ratiosNow();return{allow:squatAllow(r),allowL:lungeAllow(r),heel:fin(cal.get('heel'),0),heelB:fin(cal.get('heelB'),0),neck:fin(cal.get('neck'),170),shFlex:fin(cal.get('shFlex'),15),hipY:fin(cal.get('hipY'),NaN),view:ex.viewMode||'side',fShift:fin(cal.get('shift'),0),fHip:fin(cal.get('hipTilt'),0),fSh:fin(cal.get('shTilt'),0),fLean:fin(cal.get('lean'),0),fWr:fin(cal.get('wrTilt'),0),fVL:fin(cal.get('valgL'),0),fVR:fin(cal.get('valgR'),0),wrLeg:fin(cal.get('wrLeg'),.2)}}
+function ctxNow(){const r=ratiosNow();return{allow:squatAllow(r),allowL:lungeAllow(r),heel:fin(cal.get('heel'),0),heelB:fin(cal.get('heelB'),0),neck:fin(cal.get('neck'),170),shFlex:fin(cal.get('shFlex'),15),hipY:fin(cal.get('hipY'),NaN),view:ex.viewMode||'side',fShift:fin(cal.get('shift'),0),fHip:fin(cal.get('hipTilt'),0),fSh:fin(cal.get('shTilt'),0),fLean:fin(cal.get('lean'),0),fWr:fin(cal.get('wrTilt'),0),fVL:fin(cal.get('valgL'),0),fVR:fin(cal.get('valgR'),0),wrLeg:fin(cal.get('wrLeg'),.2),yaw:yawLock||0}}
 
 // ── recording the set with the overlay burned in ──
 const rc=document.createElement('canvas'),rg=rc.getContext('2d');
@@ -651,7 +688,7 @@ function draw(g,P,f,k=1,ox=0,oy=0){
   g.lineCap='round';
   for(const[a,b]of BONES){if(P[a].v<.3||P[b].v<.3)continue;const on=act.has(a)&&act.has(b);
     g.strokeStyle=on?'#ff3b55':'rgba(255,255,255,.55)';g.lineWidth=on?lw*1.6:lw;g.beginPath();g.moveTo(P[a].x,P[a].y);g.lineTo(P[b].x,P[b].y);g.stroke()}
-  const estSet=new Set((f.est||[]).map(e=>e[0]));
+  const estSet=new Set([...(f.est||[]).map(e=>e[0]),...(f.hidIdx||[])]);
   for(const i of[0,...BONES.flat()]){if(estSet.has(i)){g.strokeStyle='#ffd23f';g.lineWidth=lw*.8;g.beginPath();g.arc(P[i].x,P[i].y,lw*1.6,0,7);g.stroke();continue}if(P[i].v<.3)continue;g.fillStyle=act.has(i)?'#fff':'rgba(255,255,255,.7)';g.beginPath();g.arc(P[i].x,P[i].y,act.has(i)?lw*1.4:lw,0,7);g.fill()}
 }
 
@@ -689,7 +726,8 @@ function onRep(r){
 function stop(){run=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.pause();try{wake&&wake.release()}catch{}wake=null}
 function finish(){
   if(passby&&passStart){timed=true;endAt=lastSeen;dur=Math.max(1,Math.round((lastSeen-passStart)/1000))}
-  if(cal&&cal.n>=30){const r=cal.ratios();if(Object.values(r).every(Number.isFinite))setRatios(r)}
+  if(cal&&cal.n>=30){const r=cal.ratios();if(Object.values(r).every(Number.isFinite))setRatios(r);
+    if(ex.viewMode){const h=cal.get('wHip'),w=cal.get('wSh');if(h>.25&&h<.9&&w>.4&&w<1.2)setRatios({wHip:h,wSh:w})}}
   stop();results();
   const c0=client();if(c0&&sessionRec){c0.history.unshift(sessionRec);if(c0.history.length>1000)c0.history.length=1000;saveDB()}
   renderProps();
@@ -852,7 +890,8 @@ function results(){
   const total=Math.round(reps.reduce((a,r)=>a+r.total,0)/n);
   $('#ringT').textContent=total;requestAnimationFrame(()=>$('#ringV').style.strokeDashoffset=326.7*(1-total/100));
   $('#ringV').style.stroke=col(total/100);
-  $('#resGrade').textContent=total>=90?'Excellent':total>=75?'Solid':total>=60?'Needs work':'Fix the basics first';
+  const cov=reps.reduce((a,r)=>a+(r.cov??1),0)/n;
+  $('#resGrade').textContent=cov<.6?'Partly measured':total>=90?'Excellent':total>=75?'Solid':total>=60?'Needs work':'Fix the basics first';
   const unit=ex.unit||'reps',rate=Math.round(n*60/dur);
   $('#resSub').textContent=timed?`${ex.name} · ${passby?`pass-by, ${dur} s in shot`:`${dur} s timed set`} · ${n} ${unit} (${rate} a minute)`:S.target==='test'?`${ex.name} · 10RM test · ${n} ${unit}`:`${ex.name} · ${n} of ${target} ${unit}${n<target?' (stopped early)':''} · scored for your proportions`;
   if(cl)$('#resSub').textContent=cl.name+' · '+$('#resSub').textContent.replace('scored for your proportions','scored for their build');
@@ -861,7 +900,7 @@ function results(){
     :'<p>Nothing significant to fix — keep the form as the weight goes up.</p>';
   // overall verdict
   const T=reps.map(r=>r.total),bi=T.indexOf(Math.max(...T)),wi=T.indexOf(Math.min(...T)),spread=T[bi]-T[wi];
-  const lines=[total>=90?'Excellent form across the set.':total>=75?'Solid form, with a couple of things to tidy up.':total>=60?'Form needs work. Fix the points below before adding weight.':'Form breaks down a lot. Lower the load and rebuild the movement pattern first.'];
+  const lines=[cov<.6?`Only ${Math.round(cov*100)}% of the checks could be measured because key joints were hidden (usually behind a plate), so treat this score with caution. Film 30–45° off side-on so the plates clear the arms, or use dumbbells.`:total>=90?'Excellent form across the set.':total>=75?'Solid form, with a couple of things to tidy up.':total>=60?'Form needs work. Fix the points below before adding weight.':'Form breaks down a lot. Lower the load and rebuild the movement pattern first.'];
   if(timed)lines.push(`${n} ${unit} in ${dur} s${passby?' in shot':''}, a rate of ${rate} a minute.`);
   if(top.length)lines.push(`The biggest gain is ${top[0].c.label.toLowerCase()}: “${top[0].worst.cue}”.`);
   if(n>=3)lines.push(spread<=8?'Very consistent from rep to rep.':spread<=18?'Fairly consistent from rep to rep.':`Inconsistent: scores ranged from ${T[wi]} to ${T[bi]}.`);
@@ -889,6 +928,8 @@ function results(){
   const good=rows.filter(r=>r.avg!=null&&r.avg>=.85).sort((a,b)=>b.avg-a.avg);
   $('#good').innerHTML=good.length?good.map(r=>`<li><b>${esc(r.c.label)}</b> <span class="mut small">${Math.round(r.pts)}/${r.c.w}</span></li>`).join(''):'<li class="mut">Nothing scored consistently high yet. Start with the fixes below.</li>';
   $('#crits').innerHTML=rows.map(r=>r.na?`<div class="crit"><div><b>${esc(r.c.label)}</b><div class="small mut">${esc(r.worst.val)}</div></div><div class="pts mut">n/a</div></div>`:`<div class="crit"><div><b>${esc(r.c.label)}</b><div class="small mut">${esc(r.worst.val)}</div></div><div class="pts">${Math.round(r.pts)}/${r.c.w}</div><div class="meter"><i style="width:${Math.round(r.avg*100)}%;background:${col(r.avg)}"></i></div></div>`).join('')
+    +(reps.some(r=>r.hidUp>.3)?`<p class="note">A shoulder, elbow or wrist was hidden for part of the set (usually by a plate). Checks that need that joint were left out of the score when it couldn’t be seen. Filming 30–45° off side-on, or using dumbbells, keeps more joints in view.</p>`:'')
+    +(reps.length&&reps[0].yaw?`<p class="note">The camera was about ${Math.round(reps[0].yaw)}° off side-on. Angles and distances were corrected for this${reps[0].yaw>=45?', but beyond 45° the correction is less reliable, so aim for 15–40°':''}.</p>`:'')
     +(reps.some(r=>r.hid>.3)?`<p class="note">Feet were hidden for part of the set (for example behind the plates), so ankle positions were estimated and foot-based checks were left out of the score. For the most accurate readings, film from slightly in front of side-on (15–30°) so the feet are visible.</p>`:'');
   $('#chips').innerHTML=reps.map((r,i)=>`<span class="chip" style="background:${col(r.total/100)}"><small>Rep ${i+1}</small>${r.total}</span>`).join('');
   // progress against this client's previous sets of the same lift
@@ -898,7 +939,7 @@ function results(){
     else $('#progNote').innerHTML=`First ${esc(ex.name.toLowerCase())} set for <b>${esc(cl.name)}</b>. Saved to their history.`;
     $('#progNote').hidden=false}
   else{$('#progNote').innerHTML='Guest mode: this set isn’t saved. Add or pick a client on the home screen to track progress.';$('#progNote').hidden=false}
-  sessionRec={id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),date:new Date().toISOString(),ex:exKey,view:ex.viewMode||null,lr:lrLines.length?lrLines:null,name:ex.name+(ex.viewMode?` (${ex.viewMode} view)`:''),score:total,n,unit,timed:timed?dur:0,passby:!!passby,rate:timed?rate:null,
+  sessionRec={id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),date:new Date().toISOString(),ex:exKey,yaw:yawLock||0,cov:Math.round(cov*100),view:ex.viewMode||null,lr:lrLines.length?lrLines:null,name:ex.name+(ex.viewMode?` (${ex.viewMode} view)`:''),score:total,n,unit,timed:timed?dur:0,passby:!!passby,rate:timed?rate:null,
     rir:(rirOn()&&!testMode()&&lastRep&&lastRep.rir)?lastRep.rir.label:null,best:T[bi],worst:T[wi],top:top.map(r=>r.worst.cue),crit:rows.map(r=>[r.c.id,r.avg==null?null:Math.round(r.avg*100)])};
   summaryText=(cl?cl.name+' · ':'')+`${ex.name}: ${total}/100 ${timed?`(${dur} s timed set, ${n} ${unit})`:`over ${n} ${unit}`}\n${lines.join(' ')}\n\n`+(good.length?`Good: ${good.map(r=>r.c.label).join(', ')}\n`:'')+rows.map(r=>`${r.c.label}: ${Math.round(r.pts)}/${r.c.w}`).join('\n')+(effTips.length&&effOn?`\nRace efficiency: ${effTips.map(x=>x.h).join('; ')}`:'')+(rirOn()&&!testMode()&&lastRep&&lastRep.rir?`\nEstimated reps in reserve at the end: ${lastRep.rir.label}`:'')+(lrLines.length?`\nLeft vs right: ${lrLines.join('; ')}`:'')+(top.length?`\nNeeds improving: ${top.map(r=>`${r.c.label} (${r.worst.cue})`).join('; ')}`:'');
 }

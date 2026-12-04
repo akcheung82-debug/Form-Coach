@@ -48,6 +48,7 @@
    wrLeg           wrist in front of the leg line (thigh above the knee, shin below), in thigh lengths; needs no foot
    wrKnee          wrist ahead of the knee, fraction of leg length
    ankleEst        true when the ankle was hidden and estimated from the knee
+   hidden          near-side upper joints that couldn't be seen this frame ('sh','el','wr'); values that need them arrive as NaN
    heel, heelB     heel height above toe (fraction of shin length)
    sag             hip below (+) or above (−) the shoulder-ankle line, fraction of torso
    wrSh            wrist ahead of shoulder, fraction of upper-arm length
@@ -64,7 +65,9 @@
 // helpers, no need to edit
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const lin=(x,good,bad)=>clamp((x-bad)/(good-bad),0,1);
-const mx=(F,k)=>Math.max(...F.map(f=>f[k])), mn=(F,k)=>Math.min(...F.map(f=>f[k]));
+// max / min / mean skip frames where the value couldn't be measured (a joint hidden); NaN if none were
+const vals=(F,k)=>F.map(f=>f[k]).filter(Number.isFinite);
+const mx=(F,k)=>{const v=vals(F,k);return v.length?Math.max(...v):NaN}, mn=(F,k)=>{const v=vals(F,k);return v.length?Math.min(...v):NaN};
 // ignores frames where a value couldn't be measured (e.g. foot hidden); NaN if none
 const mxF=(F,k)=>{const v=F.map(f=>f[k]).filter(Number.isFinite);return v.length?Math.max(...v):NaN};
 const plankFrames=R=>{const G=R.F.filter(f=>Math.abs(f.lean)>65);return G.length?G:[R.bf]};
@@ -72,7 +75,7 @@ const durS=R=>(R.T[R.T.length-1]-R.T[0])/1000;
 const jumpH=R=>Number.isFinite(R.ctx.hipY)?R.ctx.hipY-mn(R.after,'hipY'):NaN;
 const iMax=(F,k)=>{let j=0;F.forEach((f,i)=>{if(f[k]>F[j][k])j=i});return j};
 const gapTxt=(R,what)=>Number.isFinite(R.gap)?`${R.gap.toFixed(1)} s per ${what}`:`first ${what}, not timed`;
-const mean=(F,k)=>F.reduce((a,f)=>a+f[k],0)/F.length;
+const mean=(F,k)=>{const v=vals(F,k);return v.length?v.reduce((a,b)=>a+b,0)/v.length:NaN};
 const backKneeH=R=>{const f=R.bf,nearFront=f.knee<f.kneeB;return nearFront?f.anY-f.knYB:f.anYB-f.knY};
 const holdTime=(R,test)=>{let d=0;for(let i=1;i<R.F.length;i++)if(test(R.F[i]))d+=(R.T[i]-R.T[i-1])/1000;return d};
 const r0=x=>Math.round(x);
