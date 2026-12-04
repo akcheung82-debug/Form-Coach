@@ -6,6 +6,7 @@
 
    ── Fields ──
    name, view        card title, and a filming tip (also shown while setting up)
+   part              body-part section on the Gym tab (Legs, Glutes & hamstrings, Chest, Back, Shoulders, Arms, Conditioning)
    group, order      which tab it sits in ('gym' is the default, or 'hyrox') and its position in that tab
    rir               false to switch off the reps-in-reserve estimate (conditioning moves)
    front             optional front/back-view version of the lift (see the block at the end of this file)
@@ -86,7 +87,7 @@ const tempo=(good,bad)=>({id:'tempo',label:'Control on the way down',w:0,score:R
 const W=(c,w)=>({...c,w});
 
 window.EXERCISES={
- squat:{order:1,figure:{lines:[[[50,32],[30,58],[58,61],[50,86],[63,88]],[[50,32],[61,42],[67,35]],[[36,32],[66,32]]],head:[52,23],floor:92,thin:[2]},
+ squat:{part:'Legs',order:1,figure:{lines:[[[50,32],[30,58],[58,61],[50,86],[63,88]],[[50,32],[61,42],[67,35]],[[36,32],[66,32]]],head:[52,23],floor:92,thin:[2]},
   name:'Squat',view:'Side-on, phone at hip height',signal:f=>f.knee,enter:20,minRange:30,ecc:'down',show:f=>`Knee ${r0(f.knee)}° · Lean ${r0(f.lean)}°`,
   criteria:[
    {id:'depth',label:'Depth',w:30,score:R=>lin(mn(R.F,'thigh'),5,30),val:R=>{const x=mn(R.F,'thigh');return x<=0?`${r0(-x)}° below parallel`:`${r0(x)}° above parallel`},cue:'Sit deeper',
@@ -100,7 +101,7 @@ window.EXERCISES={
    W(tempo(1.2,.4),10),
    {id:'lockout',label:'Full lockout',w:10,score:R=>lin(Math.min(mx(R.after,'knee'),mx(R.after,'hip')),170,150),val:R=>`hips ${r0(mx(R.after,'hip'))}°, knees ${r0(mx(R.after,'knee'))}° at the top`,cue:'Stand all the way up',
     fix:'Finish each rep by squeezing the glutes and standing tall so every rep has the same full range.',drill:'Pause 1 s at the top of each rep.'}]},
- deadlift:{order:3,figure:{lines:[[[62,38],[34,46],[48,66],[44,88],[56,88]],[[62,38],[61,55],[60,70]],[[46,74],[74,74]]],head:[71,33],floor:90,thin:[2]},
+ deadlift:{part:'Glutes & hamstrings',order:3,figure:{lines:[[[62,38],[34,46],[48,66],[44,88],[56,88]],[[62,38],[61,55],[60,70]],[[46,74],[74,74]]],head:[71,33],floor:90,thin:[2]},
   name:'Deadlift / RDL',view:'Side-on, start standing',signal:f=>f.hip,enter:25,minRange:40,ecc:'down',show:f=>`Hip ${r0(f.hip)}° · Knee ${r0(f.knee)}°`,
   criteria:[
    {id:'hinge',label:'Hinge, not squat',w:15,score:R=>lin(R.bf.knee,110,85),val:R=>`knees ${r0(R.bf.knee)}° at the bottom`,cue:'Push hips back',
@@ -115,7 +116,7 @@ window.EXERCISES={
    {id:'neck',label:'Neutral neck',w:10,score:R=>lin(R.ctx.neck-mn(R.F,'neck'),12,35),val:R=>`${r0(Math.max(0,R.ctx.neck-mn(R.F,'neck')))}° of head tilt`,cue:'Tuck the chin',
     fix:'Cranking the head up to look in the mirror kinks the neck. Keep a long neck, eyes on the floor a couple of metres ahead.',drill:'Make a "double chin" before each pull.'},
    W(tempo(1,.3),10)]},
- pushup:{order:11,figure:{lines:[[[72,56],[44,63],[28,67],[12,71]],[[72,56],[73,67],[72,78]]],head:[81,50],floor:80},
+ pushup:{part:'Chest',order:11,figure:{lines:[[[72,56],[44,63],[28,67],[12,71]],[[72,56],[73,67],[72,78]]],head:[81,50],floor:80},
   name:'Push-up',view:'Side-on, phone at floor level',signal:f=>f.elbow,enter:20,minRange:30,ecc:'down',show:f=>`Elbow ${r0(f.elbow)}°`,
   criteria:[
    {id:'depth',label:'Depth',w:30,score:R=>lin(mn(R.F,'elbow'),90,130),val:R=>`elbows ${r0(mn(R.F,'elbow'))}° at the bottom`,cue:'Chest to the floor',
@@ -127,7 +128,7 @@ window.EXERCISES={
    {id:'hands',label:'Hands under shoulders',w:10,score:R=>lin(Math.abs(R.bf.wrSh),.3,.7),val:R=>`hands ${Math.abs(R.bf.wrSh)<.3?'stacked under':R.bf.wrSh>0?'ahead of':'behind'} shoulders`,cue:'Stack hands under shoulders',
     fix:'At the bottom, wrists should be roughly under the elbows and just below the shoulders.',drill:'Set up in a plank first, then lower straight down.'},
    W(tempo(1,.3),15)]},
- press:{order:5,figure:{lines:[[[48,32],[48,58],[48,74],[48,90],[58,90]],[[48,32],[49,19],[49,6]],[[34,6],[64,6]]],head:[52,22],floor:92,thin:[2]},
+ press:{part:'Shoulders',order:5,figure:{lines:[[[48,32],[48,58],[48,74],[48,90],[58,90]],[[48,32],[49,19],[49,6]],[[34,6],[64,6]]],head:[52,22],floor:92,thin:[2]},
   name:'Overhead press',view:'Side-on, whole body in shot',signal:f=>180-f.elbow,enter:20,minRange:45,ecc:'up',show:f=>`Elbow ${r0(f.elbow)}° · Arm ${r0(f.shFlex)}°`,
   criteria:[
    {id:'lockout',label:'Arms locked out',w:25,score:R=>lin(mx(R.F,'elbow'),168,145),val:R=>`elbows ${r0(mx(R.F,'elbow'))}° at the top`,cue:'Punch to lockout',
@@ -139,7 +140,7 @@ window.EXERCISES={
    {id:'range',label:'Full range at the bottom',w:15,score:R=>lin(Math.min(mn(R.F.slice(0,5),'elbow'),mn(R.F.slice(-6),'elbow')),95,125),val:R=>`elbows ${r0(Math.min(mn(R.F.slice(0,5),'elbow'),mn(R.F.slice(-6),'elbow')))}° at the bottom`,cue:'Bring it back to your chin',
     fix:'Lower the bar to chin or collarbone height each rep.',drill:'Pause 1 s at the bottom.'},
    W(tempo(1,.3),10)]},
- lunge:{order:9,figure:{lines:[[[48,28],[48,54],[70,57],[70,82],[80,84]],[[48,54],[36,74],[18,74]],[[48,28],[54,42],[52,54]]],head:[50,18],floor:92},
+ lunge:{part:'Legs',order:9,figure:{lines:[[[48,28],[48,54],[70,57],[70,82],[80,84]],[[48,54],[36,74],[18,74]],[[48,28],[54,42],[52,54]]],head:[50,18],floor:92},
   name:'Lunge / split squat',view:'Side-on, start standing',signal:f=>Math.min(f.knee,f.kneeB),enter:25,minRange:35,ecc:'down',show:f=>`Knees ${r0(f.knee)}° / ${r0(f.kneeB)}°`,
   criteria:[
    {id:'depth',label:'Front leg depth',w:25,score:R=>lin(Math.min(R.bf.knee,R.bf.kneeB),100,135),val:R=>`front knee ${r0(Math.min(R.bf.knee,R.bf.kneeB))}°`,cue:'Drop the back knee lower',
@@ -153,7 +154,7 @@ window.EXERCISES={
    W(tempo(1,.3),10),
    {id:'lockout',label:'Stand tall between reps',w:10,score:R=>lin(mx(R.after.map(f=>({v:Math.min(f.knee,f.kneeB)})),'v'),165,145),val:R=>`knees ${r0(mx(R.after.map(f=>({v:Math.min(f.knee,f.kneeB)})),'v'))}° when standing`,cue:'Finish tall',
     fix:'Return to fully straight legs between reps.',drill:'Pause 1 s standing.'}]},
- curl:{order:12,figure:{lines:[[[48,28],[48,56],[48,73],[48,90],[58,90]],[[48,28],[48,44],[60,35]]],head:[50,18],floor:92},
+ curl:{part:'Arms',order:12,figure:{lines:[[[48,28],[48,56],[48,73],[48,90],[58,90]],[[48,28],[48,44],[60,35]]],head:[50,18],floor:92},
   name:'Bicep curl',view:'Side-on, curling arm nearest camera',signal:f=>f.elbow,enter:25,minRange:50,ecc:'up',show:f=>`Elbow ${r0(f.elbow)}°`,
   criteria:[
    {id:'ext',label:'Full stretch at the bottom',w:25,score:R=>lin(Math.min(mx(R.F.slice(0,6),'elbow'),mx(R.F.slice(-6),'elbow')),155,130),val:R=>`elbow opens to ${r0(Math.min(mx(R.F.slice(0,6),'elbow'),mx(R.F.slice(-6),'elbow')))}°`,cue:'Straighten fully',
@@ -166,7 +167,7 @@ window.EXERCISES={
     fix:'Rocking the torso means the weight is too heavy for strict reps.',drill:'Drop the load; seated or wall curls.'},
    W(tempo(1.5,.5),10)]},
  // ── Worked example of adding a lift: copy this block, rename the key, change the numbers ──
- hipthrust:{order:13,figure:{lines:[[[22,52],[52,48],[72,52],[72,80],[82,80]],[[12,58],[32,58]],[[22,58],[22,80]]],head:[13,48],floor:80,thin:[1,2]},
+ hipthrust:{part:'Glutes & hamstrings',order:13,figure:{lines:[[[22,52],[52,48],[72,52],[72,80],[82,80]],[[12,58],[32,58]],[[22,58],[22,80]]],head:[13,48],floor:80,thin:[1,2]},
   name:'Hip thrust / glute bridge',view:'Side-on, phone at bench height',
   signal:f=>180-f.hip,      // starts high at the bottom, drops as the hips extend
   enter:20,minRange:40,ecc:'up',show:f=>`Hip ${r0(f.hip)}° · Knee ${r0(f.knee)}°`,
@@ -182,7 +183,7 @@ window.EXERCISES={
    W(tempo(1,.3),10)]},
 
  // ───────────── Strength ─────────────
- row:{order:10,figure:{lines:[[[64,40],[36,48],[46,68],[42,88],[54,88]],[[64,40],[62,56],[62,70]],[[50,72],[76,72]]],head:[72,35],floor:90,thin:[2]},
+ row:{part:'Back',order:10,figure:{lines:[[[64,40],[36,48],[46,68],[42,88],[54,88]],[[64,40],[62,56],[62,70]],[[50,72],[76,72]]],head:[72,35],floor:90,thin:[2]},
   name:'Bent-over row',view:'Side-on, phone at hip height',signal:f=>f.elbow,enter:25,minRange:45,ecc:'up',show:f=>`Elbow ${r0(f.elbow)}° · Torso ${r0(f.lean)}°`,
   criteria:[
    {id:'still',label:'Torso stays still',w:25,score:R=>lin(mx(R.F,'lean')-mn(R.F,'lean'),5,18),val:R=>`torso moved ${r0(mx(R.F,'lean')-mn(R.F,'lean'))}° during the rep`,cue:'Lock the torso, no heaving',
@@ -197,7 +198,7 @@ window.EXERCISES={
     fix:'Knees bouncing means you’re using leg drive to start the bar.',drill:'Soft fixed knees; lighter load.'},
    W(tempo(1,.3),10)]},
 
- kbswing:{order:14,figure:{lines:[[[48,30],[48,56],[48,73],[48,90],[58,90]],[[48,30],[66,35],[82,38]],[[82,38],[86,46],[78,46],[82,38]]],head:[50,20],floor:92},
+ kbswing:{part:'Glutes & hamstrings',order:14,figure:{lines:[[[48,30],[48,56],[48,73],[48,90],[58,90]],[[48,30],[66,35],[82,38]],[[82,38],[86,46],[78,46],[82,38]]],head:[50,20],floor:92},
   name:'Kettlebell swing',view:'Side-on, whole body and bell in shot',signal:f=>f.hip,enter:25,minRange:40,ecc:'down',show:f=>`Hip ${r0(f.hip)}° · Knee ${r0(f.knee)}°`,
   criteria:[
    {id:'hinge',label:'Hinge, not squat',w:20,score:R=>lin(R.bf.knee,130,100),val:R=>`knees ${r0(R.bf.knee)}° at the bottom`,cue:'Hips back, not down',
@@ -213,7 +214,7 @@ window.EXERCISES={
    {id:'arms',label:'Arms stay long',w:10,score:R=>lin(mn(R.F,'elbow'),150,120),val:R=>`elbows bend to ${r0(mn(R.F,'elbow'))}°`,cue:'Arms are ropes',
     fix:'Don’t lift the bell with the arms or shoulders; they just connect you to the bell.',drill:'Towel swings (grip a towel looped through the handle).'}]},
 
- bench:{order:7,figure:{lines:[[[28,56],[58,56],[74,58],[76,80],[84,80]],[[28,56],[30,40],[30,26]],[[18,26],[42,26]],[[18,62],[66,62]],[[24,62],[24,80]],[[60,62],[60,80]]],head:[18,53],floor:80,thin:[2,3,4,5]},
+ bench:{part:'Chest',order:7,figure:{lines:[[[28,56],[58,56],[74,58],[76,80],[84,80]],[[28,56],[30,40],[30,26]],[[18,26],[42,26]],[[18,62],[66,62]],[[24,62],[24,80]],[[60,62],[60,80]]],head:[18,53],floor:80,thin:[2,3,4,5]},
   name:'Bench press',view:'Side-on at bench height, whole body in shot',signal:f=>f.elbow,enter:20,minRange:40,ecc:'down',show:f=>`Elbow ${r0(f.elbow)}° · Forearm ${r0(f.foreV)}°`,
   criteria:[
    {id:'depth',label:'Touch the chest',w:25,score:R=>lin(mn(R.F,'elbow'),90,120),val:R=>`elbows ${r0(mn(R.F,'elbow'))}° at the bottom`,cue:'Touch your chest',
@@ -229,7 +230,7 @@ window.EXERCISES={
    W(tempo(1,.3),10)]},
 
  // ───────────── Conditioning ─────────────
- burpee:{order:15,rir:false,figure:{lines:[[[48,32],[48,56],[46,72],[48,86]],[[48,32],[42,18],[40,6]],[[48,32],[56,18],[58,6]]],head:[49,23],floor:94},
+ burpee:{part:'Conditioning',order:15,rir:false,figure:{lines:[[[48,32],[48,56],[46,72],[48,86]],[[48,32],[42,18],[40,6]],[[48,32],[56,18],[58,6]]],head:[49,23],floor:94},
   name:'Burpee',view:'Side-on, room to jump in shot',tail:800,signal:f=>90-Math.abs(f.lean),enter:30,minRange:60,ecc:'down',show:f=>`Torso ${r0(Math.abs(f.lean))}°`,
   criteria:[
    {id:'plank',label:'Straight plank',w:25,score:R=>{const G=plankFrames(R);return lin(Math.max(mx(G,'sag'),-mn(G,'sag')),.08,.22)},val:R=>{const G=plankFrames(R);return mx(G,'sag')>=-mn(G,'sag')?`hips sagged ${r0(mx(G,'sag')*100)}% of torso`:`hips piked ${r0(-mn(G,'sag')*100)}% of torso`},cue:'Hold a straight plank',
@@ -245,7 +246,7 @@ window.EXERCISES={
    {id:'pace',label:'Pace',w:15,score:R=>lin(durS(R),4,8),val:R=>`${durS(R).toFixed(1)} s per rep`,cue:'Keep the pace up',
     fix:'Under ~4 s per rep keeps it a conditioning drill. If form breaks at pace, slow down first.',drill:'EMOM: 8–12 burpees each minute for 6–10 minutes.'}]},
 
- c2fburpee:{order:16,rir:false,figure:{lines:[[[70,74],[42,76],[26,77],[10,78]],[[70,74],[78,68],[80,78]]],head:[80,71],floor:80},
+ c2fburpee:{part:'Conditioning',order:16,rir:false,figure:{lines:[[[70,74],[42,76],[26,77],[10,78]],[[70,74],[78,68],[80,78]]],head:[80,71],floor:80},
   name:'Chest-to-floor burpee',view:'Side-on, phone at floor level',tail:800,signal:f=>90-Math.abs(f.lean),enter:30,minRange:60,ecc:'down',show:f=>`Torso ${r0(Math.abs(f.lean))}°`,
   criteria:[
    {id:'chest',label:'Chest touches the floor',w:30,score:R=>lin(mn(plankFrames(R),'shWr'),.5,1.2),val:R=>mn(plankFrames(R),'shWr')<=.5?'chest reached the floor':`shoulders stayed ${r0(mn(plankFrames(R),'shWr')*100)}% of upper arm above the hands`,cue:'Chest all the way down',
@@ -307,7 +308,7 @@ window.EXERCISES={
    {id:'ratio',label:'Rhythm',w:10,score:R=>{const d=R.ecc||.01,rec=(R.T[R.T.length-1]-R.T[R.b])/1000;return lin(rec/d,1.3,.7)},val:R=>{const d=R.ecc||.01,rec=(R.T[R.T.length-1]-R.T[R.b])/1000;return `recovery ${(rec/d).toFixed(1)}× the pull`},cue:'Quick pull, controlled return',
     fix:'Fast, powerful pull down and a smoother rise back up.',drill:'Rate-capped intervals.'}]},
 
- pullup:{order:10.5,classify:R=>{const x=mx(R.F,'noseUp');if(!Number.isFinite(x)||x>=.2)return null;return x>=-.1?{label:'Nearly',why:'chin just short of the bar'}:{label:'Half rep',why:'chin well short of the bar'}},figure:{lines:[[[50,30],[50,56],[52,74],[50,92]],[[50,30],[44,18],[42,6]],[[50,30],[56,18],[58,6]],[[20,6],[80,6]]],head:[50,22],floor:99,thin:[3]},
+ pullup:{part:'Back',order:10.5,classify:R=>{const x=mx(R.F,'noseUp');if(!Number.isFinite(x)||x>=.2)return null;return x>=-.1?{label:'Nearly',why:'chin just short of the bar'}:{label:'Half rep',why:'chin well short of the bar'}},figure:{lines:[[[50,30],[50,56],[52,74],[50,92]],[[50,30],[44,18],[42,6]],[[50,30],[56,18],[58,6]],[[20,6],[80,6]]],head:[50,22],floor:99,thin:[3]},
   name:'Pull-up / chin-up',view:'Side-on, portrait, 3–4 m back so the bar and feet are in shot',signal:f=>f.elbow,enter:25,minRange:50,ecc:'up',show:f=>`Elbow ${r0(f.elbow)}°`,
   criteria:[
    {id:'chin',label:'Chin over the bar',w:30,score:R=>lin(mx(R.F,'noseUp'),.2,-.1),val:R=>{const x=mx(R.F,'noseUp');return x>=.2?'chin cleared the bar':x>=0?'nose reached the bar but chin stayed below':'chin stayed below the bar'},cue:'Chin over the bar',
@@ -321,7 +322,7 @@ window.EXERCISES={
    {id:'tempo',label:'Control on the way down',w:20,score:R=>lin(R.ecc,1.5,.5),val:R=>`${R.ecc.toFixed(1)} s lowering (aim ≥ 1.5 s)`,cue:'Lower slowly',
     fix:'Dropping off the top wastes the strongest part of the rep for building strength.',drill:'3 s negatives; if you can’t do full reps yet, band-assisted pull-ups with slow lowering.'}]},
 
- inclinebench:{order:8.5,figure:{lines:[[[32,42],[54,66],[70,60],[74,84],[82,84]],[[32,42],[34,27],[30,12]],[[20,12],[42,12]],[[28,48],[58,74]],[[56,74],[56,86]]],head:[26,35],floor:86,thin:[2,3,4]},
+ inclinebench:{part:'Chest',order:8.5,figure:{lines:[[[32,42],[54,66],[70,60],[74,84],[82,84]],[[32,42],[34,27],[30,12]],[[20,12],[42,12]],[[28,48],[58,74]],[[56,74],[56,86]]],head:[26,35],floor:86,thin:[2,3,4]},
   name:'Incline bench press',view:'Side-on at bench height. Dumbbells film best; with a barbell stand 30–40° towards the feet',signal:f=>f.elbow,enter:20,minRange:40,ecc:'down',show:f=>`Elbow ${r0(f.elbow)}° · Incline ${r0(90-Math.abs(f.lean))}°`,
   criteria:[
    {id:'depth',label:'Lower to the upper chest',w:25,score:R=>lin(mn(R.F,'elbow'),90,120),val:R=>`elbows ${r0(mn(R.F,'elbow'))}° at the bottom`,cue:'Touch the upper chest',
@@ -337,7 +338,7 @@ window.EXERCISES={
    {id:'tempo',label:'Control on the way down',w:15,score:R=>lin(R.ecc,1.2,.4),val:R=>`${R.ecc.toFixed(1)} s lowering (aim ≥ 1.2 s)`,cue:'Slow the lowering',
     fix:'Lower under control rather than bouncing off the chest.',drill:'2 s lowering on every rep.'}]},
 
- cablerow:{order:10.2,figure:{lines:[[[32,44],[30,72],[54,62],[74,72],[78,64]],[[32,44],[22,54],[40,56]],[[40,56],[94,56]],[[80,54],[84,78]],[[16,78],[44,78]]],head:[34,34],floor:86,thin:[2,3,4]},
+ cablerow:{part:'Back',order:10.2,figure:{lines:[[[32,44],[30,72],[54,62],[74,72],[78,64]],[[32,44],[22,54],[40,56]],[[40,56],[94,56]],[[80,54],[84,78]],[[16,78],[44,78]]],head:[34,34],floor:86,thin:[2,3,4]},
   name:'Seated cable row',view:'Side-on, phone level with the athlete’s chest, cable stack out of the way',signal:f=>f.elbow,enter:25,minRange:45,ecc:'up',show:f=>`Elbow ${r0(f.elbow)}° · Torso ${r0(f.lean)}°`,
   criteria:[
    {id:'still',label:'Torso stays still',w:25,score:R=>lin(mx(R.F,'lean')-mn(R.F,'lean'),8,20),val:R=>`torso rocked ${r0(mx(R.F,'lean')-mn(R.F,'lean'))}° during the rep`,cue:'Sit tall, stop rocking',
@@ -353,7 +354,7 @@ window.EXERCISES={
    {id:'tempo',label:'Controlled return',w:15,score:R=>lin(R.ecc,1.2,.4),val:R=>`${R.ecc.toFixed(1)} s on the return (aim ≥ 1.2 s)`,cue:'Control the return',
     fix:'Don’t let the stack yank the arms forward; control the weight back to the stretch.',drill:'2 s return on every rep.'}]},
 
- stepup:{order:9.5,figure:{lines:[[[52,26],[52,52],[66,58],[70,70],[78,70]],[[52,52],[46,72],[42,90],[50,92]],[[52,26],[56,40],[54,52]],[[60,70],[90,70],[90,92],[60,92],[60,70]]],head:[54,16],floor:92,thin:[3]},
+ stepup:{part:'Legs',order:9.5,figure:{lines:[[[52,26],[52,52],[66,58],[70,70],[78,70]],[[52,52],[46,72],[42,90],[50,92]],[[52,26],[56,40],[54,52]],[[60,70],[90,70],[90,92],[60,92],[60,70]]],head:[54,16],floor:92,thin:[3]},
   name:'Step-up',view:'Side-on, whole body and box in shot',signal:f=>f.hipY*100,enter:15,minRange:25,ecc:'up',show:f=>`Knees ${r0(f.knee)}° / ${r0(f.kneeB)}°`,
   criteria:[
    {id:'tall',label:'Stand tall on the box',w:35,score:R=>lin(Math.min(R.bf.hip,Math.max(R.bf.knee,R.bf.kneeB)),168,148),val:R=>`hips ${r0(R.bf.hip)}°, standing knee ${r0(Math.max(R.bf.knee,R.bf.kneeB))}° at the top`,cue:'Stand all the way up on the box',
@@ -364,7 +365,7 @@ window.EXERCISES={
     fix:'Lowering slowly on the working leg builds as much strength as the step up. Dropping off the box wastes it and is hard on the knee.',drill:'Step-downs: 3 s lowering, lightly tapping the floor with the other heel.'}]},
 
  // ───────────── Dumbbell versions (film straight side-on, or up to ~15° off) ─────────────
- dbgoblet:{order:2,figure:{lines:[[[50,32],[30,58],[58,61],[50,86],[63,88]],[[50,32],[60,40],[58,33]],[[52,26],[62,26],[62,36],[52,36],[52,26]]],head:[52,23],floor:92,thin:[2]},
+ dbgoblet:{part:'Legs',order:2,figure:{lines:[[[50,32],[30,58],[58,61],[50,86],[63,88]],[[50,32],[60,40],[58,33]],[[52,26],[62,26],[62,36],[52,36],[52,26]]],head:[52,23],floor:92,thin:[2]},
   name:'Goblet squat',view:'Side-on (0–15°), one dumbbell held at the chest',signal:f=>f.knee,enter:20,minRange:30,ecc:'down',show:f=>`Knee ${r0(f.knee)}° · Lean ${r0(f.lean)}°`,
   criteria:[
    {id:'depth',label:'Depth',w:30,score:R=>lin(mn(R.F,'thigh'),0,25),val:R=>{const x=mn(R.F,'thigh');return x<=0?`${r0(-x)}° below parallel`:`${r0(x)}° above parallel`},cue:'Sit deeper',
@@ -380,7 +381,7 @@ window.EXERCISES={
    {id:'lockout',label:'Full lockout',w:10,score:R=>lin(Math.min(mx(R.after,'knee'),mx(R.after,'hip')),170,150),val:R=>`hips ${r0(mx(R.after,'hip'))}°, knees ${r0(mx(R.after,'knee'))}° at the top`,cue:'Stand all the way up',
     fix:'Finish each rep standing tall.',drill:'Pause 1 s at the top.'}]},
 
- dbrdl:{order:4,figure:{lines:[[[64,40],[34,46],[44,68],[42,88],[54,88]],[[64,40],[62,56],[60,68]],[[56,66],[64,66],[64,74],[56,74],[56,66]]],head:[72,35],floor:90,thin:[2]},
+ dbrdl:{part:'Glutes & hamstrings',order:4,figure:{lines:[[[64,40],[34,46],[44,68],[42,88],[54,88]],[[64,40],[62,56],[60,68]],[[56,66],[64,66],[64,74],[56,74],[56,66]]],head:[72,35],floor:90,thin:[2]},
   name:'Dumbbell RDL',view:'Side-on (0–15°), dumbbells in front of the thighs',signal:f=>f.hip,enter:25,minRange:35,ecc:'down',show:f=>`Hip ${r0(f.hip)}° · Knee ${r0(f.knee)}°`,
   criteria:[
    {id:'knees',label:'Soft knees, hips back',w:15,score:R=>lin(R.bf.knee,145,115),val:R=>`knees ${r0(R.bf.knee)}° at the bottom (aim about 145–170°)`,cue:'Push the hips back, don’t squat it',
@@ -396,7 +397,7 @@ window.EXERCISES={
    {id:'tempo',label:'Slow lowering',w:15,score:R=>lin(R.ecc,2,.8),val:R=>`${R.ecc.toFixed(1)} s lowering (aim ≥ 2 s)`,cue:'Slow the lowering',
     fix:'The lowering is where an RDL builds the hamstrings; 2–3 s down is the sweet spot.',drill:'3 s eccentric RDLs at a lighter load.'}]},
 
- dbpress:{order:6,figure:{lines:[[[48,32],[48,58],[48,74],[48,90],[58,90]],[[48,32],[49,19],[49,8]],[[44,0],[54,0],[54,7],[44,7],[44,0]]],head:[53,22],floor:92,thin:[2]},
+ dbpress:{part:'Shoulders',order:6,figure:{lines:[[[48,32],[48,58],[48,74],[48,90],[58,90]],[[48,32],[49,19],[49,8]],[[44,0],[54,0],[54,7],[44,7],[44,0]]],head:[53,22],floor:92,thin:[2]},
   name:'Dumbbell overhead press',view:'Side-on (0–15°), standing',signal:f=>180-f.elbow,enter:20,minRange:45,ecc:'up',show:f=>`Elbow ${r0(f.elbow)}° · Arm ${r0(f.shFlex)}°`,
   criteria:[
    {id:'lockout',label:'Arms locked out',w:25,score:R=>lin(mx(R.F,'elbow'),168,145),val:R=>`elbows ${r0(mx(R.F,'elbow'))}° at the top`,cue:'Punch to lockout',
@@ -410,7 +411,7 @@ window.EXERCISES={
    {id:'tempo',label:'Control on the way down',w:10,score:R=>lin(R.ecc,1.2,.4),val:R=>`${R.ecc.toFixed(1)} s lowering (aim ≥ 1.2 s)`,cue:'Slow the lowering',
     fix:'Control the dumbbells down rather than dropping them.',drill:'2 s lowering on every rep.'}]},
 
- dbbench:{order:8,figure:{lines:[[[28,56],[58,56],[74,58],[76,80],[84,80]],[[28,56],[30,40],[30,28]],[[24,20],[36,20],[36,28],[24,28],[24,20]],[[18,62],[66,62]],[[24,62],[24,80]],[[60,62],[60,80]]],head:[18,53],floor:80,thin:[2,3,4,5]},
+ dbbench:{part:'Chest',order:8,figure:{lines:[[[28,56],[58,56],[74,58],[76,80],[84,80]],[[28,56],[30,40],[30,28]],[[24,20],[36,20],[36,28],[24,28],[24,20]],[[18,62],[66,62]],[[24,62],[24,80]],[[60,62],[60,80]]],head:[18,53],floor:80,thin:[2,3,4,5]},
   name:'Dumbbell bench press',view:'Side-on (0–15°) at bench height',signal:f=>f.elbow,enter:20,minRange:40,ecc:'down',show:f=>`Elbow ${r0(f.elbow)}° · Forearm ${r0(f.foreV)}°`,
   criteria:[
    {id:'depth',label:'Full depth',w:25,score:R=>lin(mn(R.F,'elbow'),80,115),val:R=>`elbows ${r0(mn(R.F,'elbow'))}° at the bottom`,cue:'Lower to chest level',

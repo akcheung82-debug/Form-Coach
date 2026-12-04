@@ -48,6 +48,16 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
 .sess{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .sess .sc{font:700 24px "Barlow Condensed",sans-serif}.sess .del{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--mut);cursor:pointer;font-size:12px}
 .note{background:var(--card);border-radius:12px;padding:10px 14px;margin-top:12px;font-size:15px}
+.grp{border:1px solid var(--line);border-radius:16px;margin-top:12px;background:var(--bg)}
+.grp>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:56px;cursor:pointer}
+.grp>summary::-webkit-details-marker{display:none}
+.grp>summary b{font:700 24px "Barlow Condensed",sans-serif;flex:1}
+.grp>summary .n{font-size:14px;color:var(--mut);white-space:nowrap}
+.grp>summary::after{content:"";width:10px;height:10px;border-right:3px solid var(--ink);border-bottom:3px solid var(--ink);transform:rotate(45deg);margin:0 6px 4px 4px}
+.grp[open]>summary::after{transform:rotate(-135deg);margin-bottom:-4px}
+.grp>summary:focus-visible{outline:3px solid var(--red);outline-offset:2px;border-radius:16px}
+.grp .grid{margin:0;padding:0 12px 12px}
+.grp .chipsm{display:flex;gap:4px}.grp .chipsm svg{width:34px;height:34px}
 .tabs{display:flex;margin-top:28px;border-bottom:2px solid var(--line)}
 .tabs button{flex:1;border:0;background:none;color:var(--mut);font:700 24px "Barlow Condensed",sans-serif;padding:10px 6px;min-height:48px;cursor:pointer;border-bottom:4px solid transparent;margin-bottom:-2px}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
@@ -133,7 +143,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
     </div>
     <div class="tabs" id="tabSeg" role="tablist"><button data-v="gym" role="tab">Gym lifts</button><button data-v="hyrox" role="tab">Hyrox stations</button></div>
     <p class="small mut" id="tabNote" style="margin:10px 0 0"></p>
-    <div class="grid" id="grid"></div>
+    <div id="grid"></div>
     <div id="err" class="err" hidden></div>
     <input type="file" id="file" accept="video/*" hidden>
 
@@ -392,11 +402,19 @@ function segInit(id,key){const el=$(id);const paint=()=>el.querySelectorAll('but
 segInit('#srcSeg','src');segInit('#camSeg','cam');segInit('#accSeg','acc');segInit('#voiceSeg','voice');segInit('#repSeg','target');segInit('#durSeg','dur');segInit('#recSeg','rec');segInit('#filmSeg','film');segInit('#viewSeg','view');$('#viewSeg').addEventListener('click',()=>setTimeout(renderGrid));
 
 const NOTES={gym:'Strength and conditioning lifts. Film side-on.',hyrox:'In race order. Timed sets: every stride, pull, stroke or rep in the time is scored. Sled push, burpee broad jumps, farmers carry and sandbag lunges use the filming option: pass-by scores the athlete as they move through the shot.'};
+const PARTS=['Legs','Glutes & hamstrings','Chest','Back','Shoulders','Arms','Conditioning','Other'];
 function renderGrid(){
   document.querySelectorAll('#tabSeg button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===S.tab));
   $('#tabNote').textContent=NOTES[S.tab];$('#repWrap').hidden=S.tab==='hyrox';$('#durWrap').hidden=S.tab!=='hyrox';$('#filmWrap').hidden=S.tab!=='hyrox';
-  $('#grid').innerHTML=Object.entries(EX).filter(([k,e])=>(e.group||'gym')===S.tab).sort((a,b)=>(a[1].order??99)-(b[1].order??99))
-    .map(([k,e])=>{const off=S.view!=='side'&&!e.front;return`<button class="ex${off?' dim':''}" data-k="${k}">${figSvg(k)}<b>${e.name}</b><span>${off?'Side view only':S.view!=='side'?`${S.view==='front'?'Front':'Back'} view: ${e.front.view}`:e.view}</span></button>`}).join('');
+  const list=Object.entries(EX).filter(([k,e])=>(e.group||'gym')===S.tab).sort((a,b)=>(a[1].order??99)-(b[1].order??99));
+  const card=([k,e])=>{const off=S.view!=='side'&&!e.front;return`<button class="ex${off?' dim':''}" data-k="${k}">${figSvg(k)}<b>${e.name}</b><span>${off?'Side view only':S.view!=='side'?`${S.view==='front'?'Front':'Back'} view: ${e.front.view}`:e.view}</span></button>`};
+  if(S.tab==='hyrox'){$('#grid').innerHTML=`<div class="grid">${list.map(card).join('')}</div>`;return}
+  // gym lifts grouped by body part, in expandable sections that remember being open
+  const open=new Set(S.openParts||['Legs']);
+  $('#grid').innerHTML=PARTS.map(p=>{const items=list.filter(([k,e])=>(e.part||'Other')===p);if(!items.length)return'';
+    const fv=S.view!=='side'?items.filter(([k,e])=>e.front).length:null;
+    return`<details class="grp" data-part="${p}"${open.has(p)?' open':''}><summary><b>${p}</b><span class="n">${items.length} lift${items.length>1?'s':''}${fv!=null?` · ${fv} with ${S.view} view`:''}</span></summary><div class="grid">${items.map(card).join('')}</div></details>`}).join('');
+  $('#grid').querySelectorAll('details').forEach(d=>d.addEventListener('toggle',()=>{const o=new Set(S.openParts||['Legs']);d.open?o.add(d.dataset.part):o.delete(d.dataset.part);S.openParts=[...o];store.set('settings',S)}));
 }
 $('#tabSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.tab=b.dataset.v;store.set('settings',S);renderGrid()});
 renderGrid();
