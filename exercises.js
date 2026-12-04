@@ -47,6 +47,7 @@
    shFoot, wrFoot  shoulder / wrist ahead of mid-foot, as a fraction of leg length (NaN when the foot is hidden)
    wrLeg           wrist in front of the leg line (thigh above the knee, shin below), in thigh lengths; needs no foot
    wrKnee          wrist ahead of the knee, fraction of leg length
+   noseUp          nose height above the wrists (the bar in a pull-up), in torso lengths
    ankleEst        true when the ankle was hidden and estimated from the knee
    hidden          near-side upper joints that couldn't be seen this frame ('sh','el','wr'); values that need them arrive as NaN
    heel, heelB     heel height above toe (fraction of shin length)
@@ -305,6 +306,20 @@ window.EXERCISES={
    {id:'ratio',label:'Rhythm',w:10,score:R=>{const d=R.ecc||.01,rec=(R.T[R.T.length-1]-R.T[R.b])/1000;return lin(rec/d,1.3,.7)},val:R=>{const d=R.ecc||.01,rec=(R.T[R.T.length-1]-R.T[R.b])/1000;return `recovery ${(rec/d).toFixed(1)}× the pull`},cue:'Quick pull, controlled return',
     fix:'Fast, powerful pull down and a smoother rise back up.',drill:'Rate-capped intervals.'}]},
 
+ pullup:{order:10.5,figure:{lines:[[[50,30],[50,56],[52,74],[50,92]],[[50,30],[44,18],[42,6]],[[50,30],[56,18],[58,6]],[[20,6],[80,6]]],head:[50,22],floor:99,thin:[3]},
+  name:'Pull-up / chin-up',view:'Side-on, portrait, 3–4 m back so the bar and feet are in shot',signal:f=>f.elbow,enter:25,minRange:50,ecc:'up',show:f=>`Elbow ${r0(f.elbow)}°`,
+  criteria:[
+   {id:'chin',label:'Chin over the bar',w:30,score:R=>lin(mx(R.F,'noseUp'),.2,-.1),val:R=>{const x=mx(R.F,'noseUp');return x>=.2?'chin cleared the bar':x>=0?'nose reached the bar but chin stayed below':'chin stayed below the bar'},cue:'Chin over the bar',
+    fix:'A full rep finishes with the chin above the bar. Stopping short usually means the top range is the weak point.',drill:'Top-position holds (chin over the bar for 5–10 s) and slow negatives from the top.'},
+   {id:'hang',label:'Full hang at the bottom',w:20,score:R=>lin(Math.min(mx(R.F.slice(0,6),'elbow'),mx(R.F.slice(-6),'elbow')),160,135),val:R=>`elbows open to ${r0(Math.min(mx(R.F.slice(0,6),'elbow'),mx(R.F.slice(-6),'elbow')))}° at the bottom`,cue:'Straighten the arms at the bottom',
+    fix:'Start and finish each rep with the arms straight (shoulders still engaged). Half reps from a bent-arm hang skip the hardest part.',drill:'Dead hangs and scapular pull-ups to own the bottom position.'},
+   {id:'swing',label:'No swinging or kipping',w:20,score:R=>lin(mx(R.F,'lean')-mn(R.F,'lean'),8,25),val:R=>`body swung ${r0(mx(R.F,'lean')-mn(R.F,'lean'))}°`,cue:'Stay still, no swing',
+    fix:'Swinging uses momentum instead of the lats. Brace the core and squeeze the glutes so the body stays in one line.',drill:'Hollow-body holds, and pause 1 s at the bottom of each rep to kill the swing.'},
+   {id:'legs',label:'Legs quiet',w:10,score:R=>lin(mx(R.F,'hip')-mn(R.F,'hip'),10,35),val:R=>`hips moved ${r0(mx(R.F,'hip')-mn(R.F,'hip'))}°`,cue:'Keep the legs still',
+    fix:'Driving the knees up is a kip. Keep the legs straight or crossed and still.',drill:'Legs-together pull-ups with glutes and quads squeezed.'},
+   {id:'tempo',label:'Control on the way down',w:20,score:R=>lin(R.ecc,1.5,.5),val:R=>`${R.ecc.toFixed(1)} s lowering (aim ≥ 1.5 s)`,cue:'Lower slowly',
+    fix:'Dropping off the top wastes the strongest part of the rep for building strength.',drill:'3 s negatives; if you can’t do full reps yet, band-assisted pull-ups with slow lowering.'}]},
+
  // ───────────── Dumbbell versions (film straight side-on, or up to ~15° off) ─────────────
  dbgoblet:{order:2,figure:{lines:[[[50,32],[30,58],[58,61],[50,86],[63,88]],[[50,32],[60,40],[58,33]],[[52,26],[62,26],[62,36],[52,36],[52,26]]],head:[52,23],floor:92,thin:[2]},
   name:'Goblet squat',view:'Side-on (0–15°), one dumbbell held at the chest',signal:f=>f.knee,enter:20,minRange:30,ecc:'down',show:f=>`Knee ${r0(f.knee)}° · Lean ${r0(f.lean)}°`,
@@ -541,6 +556,11 @@ X.kbswing.front={view:'square-on, whole body in shot',signal:f=>f.shH,enter:15,m
 X.dbgoblet.front={...X.squat.front,view:'square-on, goblet hold, phone at hip height'};
 X.dbrdl.front={...X.deadlift.front,view:'square-on, dumbbells in front of the thighs'};
 X.dbpress.front={...X.press.front,view:'square-on, standing',criteria:X.press.front.criteria.map(c=>c.id==='bar'?{...c,label:'Dumbbells level, arms even'}:c)};
+FV.centred=w=>({id:'centred',label:'Body centred under the bar',w,score:R=>lin(dev(R,'shiftBar','fBar'),.1,.3),
+   val:R=>{const d=sgn(R,'shiftBar','fBar');return Math.abs(d)<.06?'body stayed centred':`body drifted ${r0(Math.abs(d)*100)}% of hip width to the athlete’s ${toward(R,d)}`},
+   cue:R=>`Stay centred, you pull to the ${toward(R,sgn(R,'shiftBar','fBar'))}`,fix:'Drifting to one side means one arm (or lat) is doing more of the work.',drill:'Single-arm lat pulldowns and single-arm rows starting with the weaker side; slow pull-ups watching your chin stay central.'});
+X.pullup.front={view:'square-on, front or back, portrait, bar and feet in shot',signal:f=>f.wrUp,enter:20,minRange:50,ecc:'up',show:f=>`Tilt ${r0(f.shTilt*100)}%`,
+  criteria:[{...FV.shoulders(30),label:'Shoulders level (pulling evenly)'},FV.centred(25),FV.lean(25),{...X.pullup.criteria.find(c=>c.id==='tempo'),w:20}]};
 X.wallball.front={view:'square-on, facing the wall target behind the phone',signal:f=>f.hipH,enter:15,minRange:25,ecc:'down',show:f=>`Shift ${r0(f.shift*100)}%`,
   criteria:[FV.shift(30),FV.knees(30),FV.hips(15),FV.lean(15),{...X.wallball.criteria.find(c=>c.id==='rhythm'),w:10}]};
 })();
