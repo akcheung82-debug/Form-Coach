@@ -22,7 +22,7 @@
    ecc               'down' = lowering happens while the signal drops (squat);
                      'up'   = lowering happens on the way back (curl, press, hip thrust)
    show(f)           live text under the lift name
-   criteria          the checks; the weights (w) must add up to 100.
+   criteria          the checks; a score that returns NaN means 'couldn't measure' and is left out (others rescaled); the weights (w) must add up to 100.
                      score(R) returns 0–1; lin(x, good, bad) gives 1 at `good`, 0 at `bad`, a straight line between
                      val(R)  short text of what was measured (shown in the results)
                      cue     a few words, spoken after a bad rep (can be a function of R)
@@ -44,7 +44,10 @@
    shFlex          hip-shoulder-elbow angle (0 = arm by side, 180 = overhead)
    lean            torso angle from vertical; + forward, − leaning back
    thigh           thigh angle from horizontal; + = hip above knee, 0 = parallel
-   shFoot, wrFoot  shoulder / wrist ahead of mid-foot, as a fraction of leg length
+   shFoot, wrFoot  shoulder / wrist ahead of mid-foot, as a fraction of leg length (NaN when the foot is hidden)
+   wrLeg           wrist in front of the leg line (thigh above the knee, shin below), in thigh lengths; needs no foot
+   wrKnee          wrist ahead of the knee, fraction of leg length
+   ankleEst        true when the ankle was hidden and estimated from the knee
    heel, heelB     heel height above toe (fraction of shin length)
    sag             hip below (+) or above (−) the shoulder-ankle line, fraction of torso
    wrSh            wrist ahead of shoulder, fraction of upper-arm length
@@ -62,6 +65,8 @@
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const lin=(x,good,bad)=>clamp((x-bad)/(good-bad),0,1);
 const mx=(F,k)=>Math.max(...F.map(f=>f[k])), mn=(F,k)=>Math.min(...F.map(f=>f[k]));
+// ignores frames where a value couldn't be measured (e.g. foot hidden); NaN if none
+const mxF=(F,k)=>{const v=F.map(f=>f[k]).filter(Number.isFinite);return v.length?Math.max(...v):NaN};
 const plankFrames=R=>{const G=R.F.filter(f=>Math.abs(f.lean)>65);return G.length?G:[R.bf]};
 const durS=R=>(R.T[R.T.length-1]-R.T[0])/1000;
 const jumpH=R=>Number.isFinite(R.ctx.hipY)?R.ctx.hipY-mn(R.after,'hipY'):NaN;
@@ -83,9 +88,9 @@ window.EXERCISES={
     fix:'Get the hip crease level with or just below the top of the knee. If you stall above that, it is usually ankle mobility, hip mobility or confidence at the bottom — not strength.',drill:'Pause goblet squats (3 s in the hole) and knee-to-wall ankle mobilisations, 2 × 10 each side before squatting.'},
    {id:'lean',label:'Torso angle for your build',w:25,score:R=>lin(mx(R.F,'lean'),R.ctx.allow,R.ctx.allow+25),val:R=>`${r0(mx(R.F,'lean'))}° forward lean (your limit ${R.ctx.allow}°)`,cue:'Chest up, brace',
     fix:'Your lean limit is set from your thigh-to-torso ratio — longer thighs earn more lean. Going past it usually means hips rising first or losing your brace.',drill:'Front-loaded squats (goblet or front squat) and heel-elevated squats to teach an upright torso; big breath and brace before every rep.'},
-   {id:'balance',label:'Balance over mid-foot',w:15,score:R=>lin(Math.abs(R.bf.shFoot),.12,.35),val:R=>`shoulders ${r0(Math.abs(R.bf.shFoot)*100)}% of leg length ${R.bf.shFoot>0?'ahead of':'behind'} mid-foot at the bottom`,cue:'Weight on mid-foot',
+   {id:'balance',label:'Balance over mid-foot',w:15,score:R=>Number.isFinite(R.bf.shFoot)?lin(Math.abs(R.bf.shFoot),.12,.35):NaN,val:R=>`shoulders ${r0(Math.abs(R.bf.shFoot)*100)}% of leg length ${R.bf.shFoot>0?'ahead of':'behind'} mid-foot at the bottom`,cue:'Weight on mid-foot',
     fix:'The bar (your shoulders) should stay stacked over the middle of the foot. Drifting forward loads the lower back; sitting back too far tips you onto your heels.',drill:'Squat with toes lightly lifted for a set to feel mid-foot pressure, then grip the floor with the whole foot.'},
-   {id:'heels',label:'Heels down',w:10,score:R=>lin(mx(R.F,'heel')-R.ctx.heel,.04,.14),val:R=>(mx(R.F,'heel')-R.ctx.heel)>.06?'heels lifting':'heels stayed down',cue:'Keep heels down',
+   {id:'heels',label:'Heels down',w:10,score:R=>lin(mxF(R.F,'heel')-R.ctx.heel,.04,.14),val:R=>(mxF(R.F,'heel')-R.ctx.heel)>.06?'heels lifting':'heels stayed down',cue:'Keep heels down',
     fix:'Heels rising means the ankles have run out of range, so the knees can’t travel forward enough.',drill:'Knee-to-wall ankle drill, calf stretching, or squat with small plates / squat shoes under the heels while you build range.'},
    W(tempo(1.2,.4),10),
    {id:'lockout',label:'Full lockout',w:10,score:R=>lin(Math.min(mx(R.after,'knee'),mx(R.after,'hip')),170,150),val:R=>`hips ${r0(mx(R.after,'hip'))}°, knees ${r0(mx(R.after,'knee'))}° at the top`,cue:'Stand all the way up',
@@ -95,7 +100,8 @@ window.EXERCISES={
   criteria:[
    {id:'hinge',label:'Hinge, not squat',w:15,score:R=>lin(R.bf.knee,110,85),val:R=>`knees ${r0(R.bf.knee)}° at the bottom`,cue:'Push hips back',
     fix:'A deadlift is a hip hinge: hips travel back, shins stay fairly vertical. Knees bending too much turns it into a squat and pushes the bar round the knees.',drill:'Dowel hip hinge (dowel touching head, upper back and tailbone) and wall hinges — push your bum back to touch a wall 15–20 cm behind you.'},
-   {id:'path',label:'Bar close to the body',w:25,score:R=>{const G=R.F.filter(f=>f.hip<150);return lin(Math.max(...(G.length?G:[R.bf]).map(f=>Math.abs(f.wrFoot))),.1,.28)},val:R=>`hands drift up to ${r0(Math.max(...R.F.map(f=>Math.abs(f.wrFoot)))*100)}% of leg length from mid-foot`,cue:'Keep the bar close',
+   {id:'path',label:'Bar close to the body',w:25,score:R=>{const G=R.F.filter(f=>f.hip<150);return lin(Math.max(...(G.length?G:[R.bf]).map(f=>f.wrLeg))-R.ctx.wrLeg,.15,.4)},
+    val:R=>{const G=R.F.filter(f=>f.hip<150),x=Math.max(...(G.length?G:[R.bf]).map(f=>f.wrLeg))-R.ctx.wrLeg;return x<=.12?'hands stayed close to the legs':`hands drifted ${r0(x*100)}% of a thigh length away from the legs`},cue:'Keep the bar close',
     fix:'The bar should travel in a straight line over mid-foot, dragging up the shins and thighs. Every centimetre it drifts forward adds load to the lower back.',drill:'Lats on: "squeeze oranges in your armpits". Paused deadlifts just below the knee.'},
    {id:'together',label:'Hips and chest rise together',w:20,score:R=>{const kb=R.bf.knee,j=R.after.find(f=>f.knee>=kb+15);return j?lin(R.bf.lean-j.lean,8,0):1},val:R=>{const kb=R.bf.knee,j=R.after.find(f=>f.knee>=kb+15);return j?`chest rose ${r0(R.bf.lean-j.lean)}° while knees straightened 15°`:'stiff-leg pattern'},cue:'Chest and hips together',
     fix:'If the hips shoot up first, the lift turns into a stiff-leg pull with your back doing the work.',drill:'“Push the floor away” cue; paused deadlifts 2 cm off the floor; tempo pulls.'},
@@ -137,7 +143,7 @@ window.EXERCISES={
     fix:'Sink straight down between your feet rather than lunging forward over the front foot.',drill:'Static split squats before walking lunges.'},
    {id:'torso',label:'Tall torso for your build',w:25,score:R=>lin(mx(R.F,'lean'),R.ctx.allowL,R.ctx.allowL+25),val:R=>`${r0(mx(R.F,'lean'))}° lean (your limit ${R.ctx.allowL}°)`,cue:'Stay tall',
     fix:'A slight forward lean is fine (and loads the glutes); folding over the front leg isn’t.',drill:'Goblet-hold split squats to keep the chest up.'},
-   {id:'heel',label:'Front heel down',w:15,score:R=>lin(R.bf.knee<R.bf.kneeB?R.bf.heel-R.ctx.heel:R.bf.heelB-R.ctx.heelB,.04,.14),val:R=>((R.bf.knee<R.bf.kneeB?R.bf.heel-R.ctx.heel:R.bf.heelB-R.ctx.heelB)>.06)?'front heel lifting':'front heel stayed down',cue:'Drive through the front heel',
+   {id:'heel',label:'Front heel down',w:15,score:R=>{const h=R.bf.knee<R.bf.kneeB?R.bf.heel-R.ctx.heel:R.bf.heelB-R.ctx.heelB;return Number.isFinite(h)?lin(h,.04,.14):NaN},val:R=>((R.bf.knee<R.bf.kneeB?R.bf.heel-R.ctx.heel:R.bf.heelB-R.ctx.heelB)>.06)?'front heel lifting':'front heel stayed down',cue:'Drive through the front heel',
     fix:'A lifting front heel means the stance is too short or the ankle is tight.',drill:'Lengthen the stance slightly; ankle mobility work.'},
    W(tempo(1,.3),10),
    {id:'lockout',label:'Stand tall between reps',w:10,score:R=>lin(mx(R.after.map(f=>({v:Math.min(f.knee,f.kneeB)})),'v'),165,145),val:R=>`knees ${r0(mx(R.after.map(f=>({v:Math.min(f.knee,f.kneeB)})),'v'))}° when standing`,cue:'Finish tall',
@@ -197,7 +203,7 @@ window.EXERCISES={
     fix:'Leaning back at the top over-extends the lower back. Finish stacked: shoulders over hips over ankles.',drill:'Film side-on and stop each rep as a "standing plank".'},
    {id:'height',label:'Bell floats to chest height',w:15,score:R=>lin(mx(R.after,'shFlex'),80,50),val:R=>`arms reach ${r0(mx(R.after,'shFlex'))}° (90° = chest height)`,cue:'Drive harder with the hips',
     fix:'In a Russian swing the hip drive alone should float the bell to about chest height.',drill:'Heavier bell for fewer reps, focusing on a violent hip snap.'},
-   {id:'hike',label:'Hike it back between the legs',w:15,score:R=>lin(R.bf.wrFoot,-.05,.25),val:R=>R.bf.wrFoot<=0?'bell went back between the legs':'bell stayed in front of the feet',cue:'Hike the bell back',
+   {id:'hike',label:'Hike it back between the legs',w:15,score:R=>lin(R.bf.wrKnee,-.02,.2),val:R=>R.bf.wrKnee<=0?'bell went back between the legs':'bell stayed in front of the knees',cue:'Hike the bell back',
     fix:'Let the bell travel back high between the thighs ("attack the zip") so the hips load before each snap.',drill:'Hike-passes to a partner or dead-stop swings from the floor.'},
    {id:'arms',label:'Arms stay long',w:10,score:R=>lin(mn(R.F,'elbow'),150,120),val:R=>`elbows bend to ${r0(mn(R.F,'elbow'))}°`,cue:'Arms are ropes',
     fix:'Don’t lift the bell with the arms or shoulders; they just connect you to the bell.',drill:'Towel swings (grip a towel looped through the handle).'}]},
@@ -258,7 +264,7 @@ window.EXERCISES={
   criteria:[
    {id:'catch',label:'Full compression at the catch',w:15,score:R=>lin(R.bf.knee,65,95),val:R=>`knees ${r0(R.bf.knee)}° at the catch`,cue:'Come further up the slide',
     fix:'Slide all the way forward until the shins are vertical — a short catch throws away length on every stroke.',drill:'Pause at the catch for 2 s every 5th stroke at light pressure.'},
-   {id:'shins',label:'Shins vertical at the catch',w:10,score:R=>lin(Math.abs(R.bf.shin),10,30),val:R=>`shins ${r0(Math.abs(R.bf.shin))}° off vertical`,cue:R=>R.bf.shin>0?'Don’t over-compress':'Shins to vertical',
+   {id:'shins',label:'Shins vertical at the catch',w:10,score:R=>R.bf.ankleEst?NaN:lin(Math.abs(R.bf.shin),10,30),val:R=>`shins ${r0(Math.abs(R.bf.shin))}° off vertical`,cue:R=>R.bf.shin>0?'Don’t over-compress':'Shins to vertical',
     fix:'Shins vertical is the strongest catch; past vertical lifts the heels and jams the hips.',drill:'Set the foot stretcher so the strap crosses the widest part of the foot.'},
    {id:'body',label:'Body rocked over at the catch',w:15,score:R=>lin(R.bf.lean,20,0)*lin(R.bf.lean,40,55),val:R=>`body ${r0(R.bf.lean)}° forward (aim 20–35°, "1 o’clock")`,cue:'Rock over from the hips',
     fix:'Hinge forward from the hips during recovery so you arrive at the catch at about "1 o’clock".',drill:'Arms-and-body only rowing (legs straight) for 20 strokes.'},
@@ -394,7 +400,7 @@ window.EXERCISES={
     fix:'Hips and knees must reach full extension at the top of each lunge. Judges watch for this.',drill:'Walking lunges with a 1 s pause standing on each rep.'},
    {id:'torso',label:'Chest up under the bag',w:20,score:R=>lin(mx(R.F,'lean'),R.ctx.allowL+5,R.ctx.allowL+30),val:R=>`${r0(mx(R.F,'lean'))}° lean (your limit ${R.ctx.allowL+5}°)`,cue:'Chest up under the bag',
     fix:'Folding forward under the bag loads the lower back and shortens your stride.',drill:'Front-rack or goblet walking lunges.'},
-   {id:'heel',label:'Front heel down',w:15,score:R=>lin(R.bf.knee<R.bf.kneeB?R.bf.heel-R.ctx.heel:R.bf.heelB-R.ctx.heelB,.04,.14),val:R=>((R.bf.knee<R.bf.kneeB?R.bf.heel-R.ctx.heel:R.bf.heelB-R.ctx.heelB)>.06)?'front heel lifting':'front heel stayed down',cue:'Longer stride, drive through the heel',
+   {id:'heel',label:'Front heel down',w:15,score:R=>{const h=R.bf.knee<R.bf.kneeB?R.bf.heel-R.ctx.heel:R.bf.heelB-R.ctx.heelB;return Number.isFinite(h)?lin(h,.04,.14):NaN},val:R=>((R.bf.knee<R.bf.kneeB?R.bf.heel-R.ctx.heel:R.bf.heelB-R.ctx.heelB)>.06)?'front heel lifting':'front heel stayed down',cue:'Longer stride, drive through the heel',
     fix:'A lifting front heel means the stride is too short.',drill:'Lengthen the step slightly.'},
    {id:'pace',label:'Pace',w:15,score:R=>lin(R.gap,2.5,4.5),val:R=>gapTxt(R,'rep'),cue:'Keep moving',
     fix:'A steady 2.5–3.5 s per lunge is a strong race pace for most athletes.',drill:'Sandbag lunge intervals: 4 × 20 m at race weight.'}]},
