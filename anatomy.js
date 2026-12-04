@@ -90,19 +90,58 @@ function anatomySVG(a){
       case'rail':{const a1=T([e.x1,floorY-e.h]),b1=T([e.x2,floorY-e.h]);return`<rect x="${a1[0]}" y="${a1[1]}" width="${b1[0]-a1[0]}" height="${1.8*k}" fill="${metal2}"/><rect x="${a1[0]+2*k}" y="${a1[1]}" width="${1.6*k}" height="${fy-a1[1]}" fill="${metal2}"/><rect x="${b1[0]-3.6*k}" y="${a1[1]}" width="${1.6*k}" height="${fy-a1[1]}" fill="${metal2}"/>`}
       case'flywheel':return`<circle cx="${c[0]}" cy="${c[1]}" r="${r}" fill="url(#${id}p)"/><circle cx="${c[0]}" cy="${c[1]}" r="${r*.35}" fill="#5d6670"/>`;
     }return''}).join('');
-  const far=[cyl(fhip,F.kn,5.6,4,1),cyl(F.kn,F.an,3.7,2.2,1),cyl(F.an,F.to,1.9,1.3,1),cyl(fsh,F.el,3.6,2.8,1),cyl(F.el,F.wr,2.8,1.8,1),cyl(F.wr,F.ht,2.0,1.5,1)];
-  const nd=V(J.sh,J.head),nb=[J.sh[0]+nd.ux*1.5,J.sh[1]+nd.uy*1.5],nt=[J.head[0]-nd.ux*3.2,J.head[1]-nd.uy*3.2];
-  const trunk=[cyl(J.hip,J.sh,7.4,8.0),cyl(nb,nt,3.4,2.9),cyl(J.hip,J.kn,6.0,4.2),cyl(J.kn,J.an,3.9,2.3),cyl(J.an,J.to,2.0,1.4)];
-  const armN=[cyl(J.sh,J.el,3.9,3.0),cyl(J.el,J.wr,3.0,2.0),cyl(J.wr,J.ht,2.15,1.6),...(p.flatHand?[]:[cyl(J.hd,J.hd,2.45,2.45)])]; // hand, closed into a fist unless flat
-  const hc=T(J.head),hr=LEN.head*k,hv=V(T(J.head),T(J.sh)),fwx=hv.uy,fwy=-hv.ux,hang=Math.atan2(hv.dy,hv.dx)*180/Math.PI-90;
-  const face=`<path d="M${hc[0]+fwx*hr*.82-hv.ux*hr*.15},${hc[1]+fwy*hr*.82-hv.uy*hr*.15} l${fwx*hr*.32+hv.ux*hr*.18},${fwy*hr*.32+hv.uy*hr*.18} l${-fwx*hr*.28+hv.ux*hr*.22},${-fwy*hr*.28+hv.uy*hr*.22}" fill="#efe7df" stroke="#5f5650" stroke-width="${.45*k}" stroke-linejoin="round"/><path d="M${hc[0]+fwx*hr*.7+hv.ux*hr*.55},${hc[1]+fwy*hr*.7+hv.uy*hr*.55} Q${hc[0]+fwx*hr*.35+hv.ux*hr*.95},${hc[1]+fwy*hr*.35+hv.uy*hr*.95} ${hc[0]-fwx*hr*.2+hv.ux*hr*.7},${hc[1]-fwy*hr*.2+hv.uy*hr*.7}" fill="none" stroke="#8a7e74" stroke-width="${.4*k}"/><ellipse cx="${hc[0]-fwx*hr*.12}" cy="${hc[1]-fwy*hr*.12}" rx="${hr*.16}" ry="${hr*.24}" transform="rotate(${hang} ${hc[0]-fwx*hr*.12} ${hc[1]-fwy*hr*.12})" fill="#d8cbbf" stroke="#8a7e74" stroke-width="${.35*k}"/>`;
-  let s=eq('back')+group(far,'#6f665f')+eq('behind')+group(trunk,'#5f5650');
-  s+=`<ellipse cx="${hc[0]+fwx*hr*.08}" cy="${hc[1]+fwy*hr*.08}" rx="${hr*.86}" ry="${hr*1.04}" transform="rotate(${hang} ${hc[0]+fwx*hr*.08} ${hc[1]+fwy*hr*.08})" fill="url(#${id}h)" stroke="#5f5650" stroke-width="${.55*k}"/>`+face;
-  s+=belly(J.sh,J.hip,.25,.42,4.4,3.8,1,'chest')+belly(J.sh,J.hip,.64,.46,5.0,2.7,1,'abs')+belly(J.sh,J.hip,.35,.55,4.6,3.6,-1,'back')+belly(J.sh,J.hip,.96,.36,4.4,4.8,-1,'glutes');
-  s+=belly(J.hip,J.kn,.5,.84,2.3,3.5,1,'quads')+belly(J.hip,J.kn,.5,.78,2.4,3.1,-1,'hamstrings')+belly(J.kn,J.an,.33,.56,1.7,2.4,-1,'calves');
+  // ── body outlines: smooth profiles along each segment (front / back half-widths at stations u) ──
+  const PROF={
+    torso:[[-0.1,4.15,6.59],[0.04,6.10,8.91],[0.2,6.71,7.6],[0.4,7.08,7.1],[0.6,7.93,7.5],[0.79,9.15,8.05],[0.93,8.17,7.44],[1.04,4.39,5.12]],
+    thigh:[[-0.06,5.72,6.60],[0.15,6.49,6.27],[0.45,5.83,5.61],[0.75,4.84,4.62],[0.95,3.96,3.74],[1.05,3.30,3.30]],
+    shin:[[-0.05,3.46,3.56],[0.12,3.35,4.32],[0.3,3.02,4.64],[0.55,2.59,3.24],[0.85,2.05,2.05],[1.03,1.94,2.05]],
+    upper:[[-0.06,4.07,4.29],[0.14,4.40,4.40],[0.45,3.63,3.85],[0.7,3.30,3.52],[0.92,2.75,2.86],[1.04,2.53,2.64]],
+    fore:[[-0.05,2.52,2.62],[0.2,3.04,2.62],[0.5,2.42,2.10],[0.85,1.78,1.68],[1.03,1.68,1.58]]};
+  const wAt=(st,u,side)=>{const i=side>0?1:2;if(u<=st[0][0])return st[0][i];for(let j=1;j<st.length;j++)if(u<=st[j][0]){const t=(u-st[j-1][0])/(st[j][0]-st[j-1][0]);return st[j-1][i]+(st[j][i]-st[j-1][i])*t}return st[st.length-1][i]};
+  const frame=(a,b,sg)=>{const A=T(a),B=T(b),v=V(A,B);return{A,v,fx:v.uy*sg,fy:-v.ux*sg,at:(u,off)=>[A[0]+v.dx*u+v.uy*sg*off*k,A[1]+v.dy*u-v.ux*sg*off*k]}};
+  const smooth=pts=>{const n=pts.length;let d=`M${pts[0][0].toFixed(2)},${pts[0][1].toFixed(2)}`;for(let i=0;i<n;i++){const p0=pts[(i-1+n)%n],p1=pts[i],p2=pts[(i+1)%n],p3=pts[(i+2)%n];
+    d+=`C${(p1[0]+(p2[0]-p0[0])/6).toFixed(2)},${(p1[1]+(p2[1]-p0[1])/6).toFixed(2)} ${(p2[0]-(p3[0]-p1[0])/6).toFixed(2)},${(p2[1]-(p3[1]-p1[1])/6).toFixed(2)} ${p2[0].toFixed(2)},${p2[1].toFixed(2)}`}return d+'Z'};
+  const outline=(a,b,st,sg,dark)=>{const f=frame(a,b,sg),U=[];for(let i=0;i<=14;i++)U.push(st[0][0]+(st[st.length-1][0]-st[0][0])*i/14);
+    const u0=U[0],u1=U[U.length-1],cap=(u,dir)=>{const wf=wAt(st,u,1),wb=wAt(st,u,-1),L=Math.max(.02,(wf+wb)/2/((V(T(a),T(b)).L)/k));return f.at(u+dir*L*.55,(wf-wb)/2)};
+    const pts=[...U.map(u=>f.at(u,wAt(st,u,1))),cap(u1,1),...U.slice().reverse().map(u=>f.at(u,-wAt(st,u,-1))),cap(u0,-1)],g=`${id}c${gi++}`,m=f.at(.5,0),w=(wAt(st,.5,1)+wAt(st,.5,-1))/2*k;
+    const c=dark?['#a89c92','#cfc5bc','#b5a99f','#8d8279']:['#c4b7ab','#f5f0eb','#e2d8ce','#ac9e92'];
+    defs+=`<linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="${m[0]+f.fx*w}" y1="${m[1]+f.fy*w}" x2="${m[0]-f.fx*w}" y2="${m[1]-f.fy*w}"><stop offset="0" stop-color="${c[0]}"/><stop offset=".3" stop-color="${c[1]}"/><stop offset=".7" stop-color="${c[2]}"/><stop offset="1" stop-color="${c[3]}"/></linearGradient>`;
+    const shp=`<path d="${smooth(pts)}"/>`;return{shp,fill:`<g fill="url(#${g})">${shp}</g>`}};
+  // muscles follow the outline: a fusiform shape between the skin edge and the segment's middle
+  const MUS=[];
+  const muscle=(a,b,st,sg,side,u0,u1,name,o={})=>{const f=frame(a,b,sg),hot=on(name),N=12,inner=o.inner??.12,inset=o.inset??.86,pw=o.pw??.55;
+    const edge=(u,t)=>{const w=wAt(st,u,side),taper=Math.pow(Math.sin(Math.PI*t),pw);return w*(inner+(inset-inner)*taper)};
+    const out=[],inn=[];for(let i=0;i<=N;i++){const t=i/N,u=u0+(u1-u0)*t;out.push(f.at(u,side*edge(u,t)));inn.push(f.at(u,side*wAt(st,u,side)*inner))}
+    const pts=[...out,...inn.slice(1,-1).reverse()];
+    let fib='';if(hot)for(const q of[.3,.55,.78]){const line=[];for(let i=1;i<N;i++){const t=i/N,u=u0+(u1-u0)*t,w=wAt(st,u,side),e=edge(u,t),ii=w*inner;line.push(f.at(u,side*(ii+(e-ii)*q)))}fib+=`<path d="M${line.map(p=>p.map(x=>x.toFixed(2)).join(',')).join(' L')}" fill="none" stroke="#f4a79a" stroke-width="${.22*k}" opacity=".7"/>`}
+    let extra='';if(o.segments&&hot)for(const su of o.segments){const p1=f.at(su,side*wAt(st,su,side)*inner),p2=f.at(su,side*wAt(st,su,side)*inset*.95);extra+=`<line x1="${p1[0]}" y1="${p1[1]}" x2="${p2[0]}" y2="${p2[1]}" stroke="#7a1c17" stroke-width="${.35*k}" opacity=".7"/>`}
+    MUS.push(`<path d="${smooth(pts)}" fill="${hot?`url(#${id}m)`:'rgba(171,150,136,.2)'}" stroke="${hot?'#6e1714':'rgba(110,92,80,.5)'}" stroke-width="${(hot?.4:.32)*k}" stroke-linejoin="round"/>${fib}${extra}`);
+    const r=MUS.pop();return r};
+  const capDelt=(sh,el)=>{const f=frame(sh,el,1),st=PROF.upper,hot=on('delts'),pts=[];
+    for(let i=0;i<=10;i++){const u=-.08+.42*i/10;pts.push(f.at(u,wAt(st,u,1)*(.95-.55*(i/10)**2)))}
+    for(let i=10;i>=0;i--){const u=-.08+.42*i/10;pts.push(f.at(u,-wAt(st,u,-1)*(.95-.55*(i/10)**2)))}
+    const c=T(sh);return`<path d="${smooth(pts)}" fill="${hot?`url(#${id}m)`:'rgba(171,150,136,.16)'}" stroke="${hot?'#6e1714':'rgba(120,100,88,.42)'}" stroke-width="${.4*k}"/>`+(hot?[-.35,0,.35].map(q=>{const p1=f.at(-.02,q*3),p2=f.at(.3,q*1.2);return`<path d="M${p1} L${p2}" stroke="#f4a79a" stroke-width="${.22*k}" opacity=".7"/>`}).join(''):'')};
+  // ── assemble ──
+  const farParts=[outline(fhip,F.kn,PROF.thigh,1,1),outline(F.kn,F.an,PROF.shin,1,1),cyl(F.an,F.to,1.9,1.3,1),outline(fsh,F.el,PROF.upper,1,1),outline(F.el,F.wr,PROF.fore,1,1),cyl(F.wr,F.ht,2.0,1.5,1),...(p.flatHand?[]:[cyl(F.hd,F.hd,2.3,2.3,1)])];
+  const nd=V(J.sh,J.head),nb=[J.sh[0]+nd.ux*1.5,J.sh[1]+nd.uy*1.5],nt=[J.head[0]-nd.ux*3.6,J.head[1]-nd.uy*3.6];
+  const trunk=[outline(J.hip,J.sh,PROF.torso,-1),cyl(nb,nt,3.3,2.8),outline(J.hip,J.kn,PROF.thigh,1),outline(J.kn,J.an,PROF.shin,1),cyl(J.an,J.to,2.0,1.4)];
+  const armN=[outline(J.sh,J.el,PROF.upper,1),outline(J.el,J.wr,PROF.fore,1),cyl(J.wr,J.ht,2.15,1.6),...(p.flatHand?[]:[cyl(J.hd,J.hd,2.45,2.45)])];
+  // head in profile: cranium, forehead, soft nose, lips, chin and jaw; ear and brow
+  const hc=T(J.head),hr=LEN.head*k,up=V(T(J.sh),T(J.head)),fw=[-up.uy,up.ux],fwd=(J.to[0]-J.an[0])>=0||p.lean<-45?1:1;
+  const F2=[fw[0]*fwd,fw[1]*fwd],M=`matrix(${F2[0]*hr},${F2[1]*hr},${-up.ux*hr},${-up.uy*hr},${hc[0]},${hc[1]})`;
+  const headPath='M-.5,.95 C-1,.62 -1.06,-.4 -.62,-.86 C-.22,-1.16 .52,-1.08 .78,-.62 C.88,-.42 .86,-.26 .9,-.12 C.95,-.04 1.04,.05 1.04,.14 C1.04,.22 .96,.25 .9,.27 C.93,.33 .92,.38 .89,.42 C.92,.48 .9,.55 .84,.58 C.88,.64 .86,.74 .72,.78 C.48,.84 .22,.78 .08,.7 C-.06,.78 -.26,.92 -.5,.95Z';
+  defs+=`<radialGradient id="${id}hd" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fbf7f3"/><stop offset=".65" stop-color="#e5dbd2"/><stop offset="1" stop-color="#b9ab9f"/></radialGradient>`;
+  const headSVG=`<g transform="${M}"><path d="${headPath}" fill="url(#${id}hd)" stroke="#5f5650" stroke-width="${.55/LEN.head}" stroke-linejoin="round"/><path d="M-.2,-.08 C-.32,-.06 -.36,.14 -.26,.24 C-.18,.3 -.1,.22 -.12,.1" fill="#d9ccc0" stroke="#8a7e74" stroke-width="${.35/LEN.head}"/><path d="M.5,-.24 C.62,-.3 .74,-.28 .82,-.22" fill="none" stroke="#8a7e74" stroke-width="${.4/LEN.head}" stroke-linecap="round"/><path d="M.62,-.11 l.13,.01" stroke="#6f655d" stroke-width="${.45/LEN.head}" stroke-linecap="round"/><path d="M.84,.48 l-.1,0" stroke="#9a8d82" stroke-width="${.3/LEN.head}" stroke-linecap="round"/></g>`;
+  let s=eq('back')+group(farParts,'#6f665f')+eq('behind')+group(trunk,'#5f5650')+headSVG;
+  s+=muscle(J.hip,J.sh,PROF.torso,-1,-1,-.08,.26,'glutes',{inner:.15,inset:.9,pw:.45})
+    +muscle(J.hip,J.sh,PROF.torso,-1,-1,.3,.92,'back',{inner:.1,inset:.86,pw:.6})
+    +muscle(J.hip,J.sh,PROF.torso,-1,1,.56,.98,'chest',{inner:.08,inset:.92,pw:.35})
+    +muscle(J.hip,J.sh,PROF.torso,-1,1,.12,.6,'abs',{inner:.12,inset:.84,pw:.3,segments:[.24,.36,.48]});
+  s+=muscle(J.hip,J.kn,PROF.thigh,1,1,.08,.94,'quads',{inner:.1,inset:.88,pw:.5})+muscle(J.hip,J.kn,PROF.thigh,1,-1,.12,.9,'hamstrings',{inner:.1,inset:.86,pw:.55})
+    +muscle(J.kn,J.an,PROF.shin,1,-1,.06,.6,'calves',{inner:.1,inset:.9,pw:.5});
   s+=eq('mid')+group(armN,'#5f5650');
-  const shc=T(J.sh);s+=`<circle cx="${shc[0]}" cy="${shc[1]}" r="${4.3*k}" fill="${on('delts')?`url(#${id}m)`:'rgba(176,160,148,.3)'}" stroke="${on('delts')?'#6e1714':'rgba(120,105,95,.35)'}" stroke-width="${.35*k}"/>`;
-  s+=belly(J.sh,J.el,.52,.76,1.35,2.2,1,'biceps')+belly(J.sh,J.el,.52,.78,1.45,2.3,-1,'triceps')+belly(J.el,J.wr,.36,.62,.85,1.7,1,'forearms');
+  s+=muscle(J.sh,J.el,PROF.upper,1,1,.24,.9,'biceps',{inner:.1,inset:.86,pw:.6})+muscle(J.sh,J.el,PROF.upper,1,-1,.18,.9,'triceps',{inner:.1,inset:.86,pw:.55})
+    +muscle(J.el,J.wr,PROF.fore,1,1,.04,.62,'forearms',{inner:.08,inset:.86,pw:.5})+capDelt(J.sh,J.el);
   s+=eq('front');
   const tk=[J.sh,J.el,J.wr,J.hip,J.kn,J.an,J.to].map(T),bn=[[0,1],[1,2],[0,3],[3,4],[4,5],[5,6]];
   s+=bn.map(([a1,b1])=>`<line x1="${tk[a1][0]}" y1="${tk[a1][1]}" x2="${tk[b1][0]}" y2="${tk[b1][1]}" stroke="#ff3b55" stroke-width="1" stroke-linecap="round"/>`).join('');
