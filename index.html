@@ -78,6 +78,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
 .x{width:44px;height:44px;border-radius:50%;border:0;background:#fff2;color:#fff;font-size:22px;cursor:pointer}
 .count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 min(40vw,220px)/1 "Barlow Condensed",sans-serif;color:#fff;text-shadow:0 4px 30px #000a;pointer-events:none}
 .count.go{color:#3ddc84;font-size:min(30vw,170px)}
+.count.self{color:#ffd23f}
 .msg{position:absolute;left:12px;right:12px;bottom:12px;background:#000c;border-radius:14px;padding:12px 14px;font-weight:600;font-size:17px;text-align:center}
 .msg.good{background:#1f9d55e6}.msg.bad{background:#d61f3ae6}
 .bar{display:flex;gap:10px;padding:12px 12px max(12px,env(safe-area-inset-bottom));background:#0b0d10}
@@ -180,6 +181,8 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
   </div>
   <div class="bar">
     <button class="btn ghost" id="flip" aria-label="Switch camera">⟲ Camera</button>
+    <button class="btn ghost" id="selfBtn" hidden>⏱ 10 s timer</button>
+    <button class="btn red" id="goBtn" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Start</button>
     <button class="btn red" id="finish">Stop early</button>
   </div>
 </section>
@@ -397,7 +400,7 @@ const MODELS={fast:'https://storage.googleapis.com/mediapipe-models/pose_landmar
 const BONES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[29,31],[27,31],[28,30],[30,32],[28,32],[7,11],[8,12]];
 
 const video=$('#video'),cv=$('#cv'),g=cv.getContext('2d');
-let phase='cal',goAt=0,shown=0,actx=null;const beepLog=[];
+let phase='cal',goAt=0,shown=0,actx=null,selfMode=false,liveAt=0;const beepLog=[];
 let faceLock=0,yawSide=null,yawLock=null,yawNote='',passby=false,passStart=0,lastSeen=0,timed=false,dur=30,endAt=null,warned=false,LM=null,run=false,stream=null,exKey='squat',ex=EX.squat,reps=[],det=null,cal=null,smooth=null,lastTs=0,mode='live',wake=null,lastRep=null;
 
 function segInit(id,key){const el=$(id);const paint=()=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[key]));
@@ -522,15 +525,38 @@ function beep(freq,ms,vol=.35){beepLog.push({freq,ms,at:performance.now()});
   try{if(!actx)return;const o=actx.createOscillator(),g2=actx.createGain(),t0=actx.currentTime;o.type='square';o.frequency.value=freq;
     g2.gain.setValueAtTime(vol,t0);g2.gain.setValueAtTime(vol,t0+ms/1000-.02);g2.gain.linearRampToValueAtTime(0,t0+ms/1000);
     o.connect(g2).connect(actx.destination);o.start(t0);o.stop(t0+ms/1000+.02)}catch{}}
+function goLive(t,long){
+  const el=$('#count');phase='live';liveAt=t;goAt=t;el.hidden=false;el.classList.remove('self');el.textContent='GO';el.classList.add('go');
+  beep(1050,long?1100:600,.5);try{navigator.vibrate&&navigator.vibrate(long?600:300)}catch{}
+  setTimeout(()=>{if(phase==='live'){el.hidden=true;el.classList.remove('go')}},long?1200:700);
+  det.reset();if(timed){endAt=t+dur*1000;msg(`Go! ${dur} seconds`,'good')}else msg('Go! Start your set','good')}
 function countCheck(t){
+  const el=$('#count');
+  if(phase==='self'){ // 10 s self-timer: silent 10–6, beeps on 5,4,3,2,1, then a long beep and recording starts
+    const left=goAt-t;
+    if(left<=0){el.classList.remove('self');
+      if(cal.n>=15||passby){startRec();goLive(t,true)}
+      else{phase='cal';startRec();beep(1050,1100,.5);el.hidden=true;msg('Recording. Hold still in your start position for a moment — measuring you…')}
+      return}
+    const n=Math.ceil(left/1000);
+    if(n!==shown){shown=n;el.hidden=false;el.classList.remove('go');el.classList.add('self');el.textContent=n;if(n<=5)beep(620,180);
+      msg(n>5?'Get into position: whole body in shot':'Hold your start position…')}
+    return}
   if(phase!=='count')return;
-  const left=goAt-t,el=$('#count');
-  if(left<=0){phase='live';el.textContent='GO';el.classList.add('go');beep(1050,600,.5);try{navigator.vibrate&&navigator.vibrate(300)}catch{}
-    setTimeout(()=>{if(phase==='live'){el.hidden=true;el.classList.remove('go')}},700);
-    det.reset();if(timed){endAt=t+dur*1000;msg(`Go! ${dur} seconds`,'good')}else msg('Go! Start your set','good');return}
+  const left=goAt-t;
+  if(left<=0){goLive(t,false);return}
   const n=Math.ceil(left/1000);
-  if(n!==shown){shown=n;el.hidden=false;el.classList.remove('go');el.textContent=n;beep(620,160)}
+  if(n!==shown){shown=n;el.hidden=false;el.classList.remove('go','self');el.textContent=n;beep(620,160)}
 }
+function setupBar(on){$('#goBtn').hidden=!on;$('#selfBtn').hidden=!on;$('#finish').hidden=on}
+function begin(self,t=performance.now()){
+  if(phase!=='setup')return;unlockAudio();setupBar(false);cal=new Cal();det.reset();shown=0;
+  if(self){selfMode=true;phase='self';goAt=t+10000;countCheck(t);return}
+  selfMode=false;
+  if(passby){phase='count';goAt=t+3000;startRec();countCheck(t);return}
+  phase='cal';msg(timed?`Hold still in your start position. The ${dur} s timer starts once you’re measured…`:'Hold still in your start position — measuring you…')}
+$('#goBtn').onclick=()=>begin(false);
+$('#selfBtn').onclick=()=>begin(true);
 function pick(k){
   unlockAudio();
   exKey=k;ex=EX[k];showErr('');
@@ -556,7 +582,7 @@ const inFrame=L=>[0,11,12,23,24,27,28].every(i=>L[i]&&L[i].x>.02&&L[i].x<.98&&L[
 async function start(m,file){
   ex=sessionEx(EX[exKey]);passby=!!(ex.travel&&S.film==='pass');passStart=0;lastSeen=0;
   mode=m;reps=[];lastRep=null;cal=new Cal();det=new Reps(ex);smooth=null;
-  phase='cal';shown=0;goAt=0;flash=null;faceLock=0;yawLock=null;yawSide=null;yawNote='';lastP=null;$('#count').hidden=true;if(rec)stopRec(false);
+  phase=m==='live'?'setup':'cal';selfMode=false;liveAt=0;setupBar(m==='live');shown=0;goAt=0;flash=null;faceLock=0;yawLock=null;yawSide=null;yawNote='';lastP=null;$('#count').hidden=true;if(rec)stopRec(false);
   timed=(ex.group==='hyrox')&&!passby;dur=+S.dur;endAt=null;warned=false;$('#hudTime').hidden=!timed;$('#hudTime').textContent=fmtT(dur);
   $('#hudEx').textContent=ex.name+(ex.viewMode?` · ${ex.viewMode}`:'');$('#hudAng').textContent=client()?client().name:'Guest';$('#hudReps').textContent=(timed||passby||S.target==='test')?'0':`0/${S.target}`;$('#hudUnit').textContent=ex.unit||'reps';$('#hudScore').textContent='–';$('#flip').hidden=m!=='live';
   screen('live');say('');
@@ -572,8 +598,8 @@ async function start(m,file){
     await loadModel();
     if(m==='file'){video.currentTime=0;video.playbackRate=.5;await video.play()}
     try{wake=await navigator.wakeLock?.request('screen')}catch{}
-    if(passby){msg(`${ex.view}. Athlete starts out of shot and goes on GO.`);
-      if(m==='live'){phase='count';goAt=performance.now()+3000;shown=0;startRec()}else{phase='live';goAt=0;startRec()}}
+    if(m==='live')msg(passby?`${ex.view}. Line up the shot, then tap Start. The athlete starts out of shot and goes on GO.`:`Get set up: ${ex.view.toLowerCase()}, whole body in shot. Tap Start when ready, or the 10 s timer if you’re filming yourself.`);
+    else if(passby){msg(`${ex.view}. Athlete starts out of shot and goes on GO.`);phase='live';goAt=0;startRec()}
     else msg(`${ex.view}. Hold your start position…`);
     run=true;loop();
   }catch(e){stop();screen('home');showErr(e.message||String(e))}
@@ -607,6 +633,7 @@ function tick(){
       countCheck(t);
       if(passCheck(t))return;
       if(testCheck(t))return;
+      if(idleCheck(t))return;
       if(timeCheck(t))return;
       handle(res,t);
       if(rec)compose(t);
@@ -638,6 +665,9 @@ function handle(res,t){
     if(yawLock&&f.est)f.est=f.est.map(([i,x,y])=>[i,hx+(x-hx)*c,y]);}
   draw(g,P,f);lastP=P;lastF=f;
   $('#hudAng').textContent=ex.show(f);
+  if(phase==='setup'){const ok=inFrame(L)&&f.vis>=.5;
+    msg(ok?'Good position, whole body in shot. Tap Start (or the 10 s timer).':ex.viewMode?`Stand square-on (${ex.viewMode==='front'?'facing the phone':'back to the phone'}), whole body in shot`:'Turn side-on with the whole body in shot, head to feet',ok?'good':'');return}
+  if(phase==='self'&&goAt-t>4000)return; // still walking into place: don't measure yet
   if(passby){
     if(phase!=='live')return;
     if(!inFrame(L)||f.vis<.5){if(det.state!=='top')det.reset();return}
@@ -652,6 +682,8 @@ function handle(res,t){
   if(!timed&&reps.length>=+S.target)return;
   if(yawNote&&cal.n>=15&&phase!=='live'){$('#hudAng').textContent=`${Math.round(yawLock)}° off side-on · corrected`}
   if(cal.n<15){msg(timed?`Hold still in your start position. The ${dur} s timer starts once you’re measured…`:'Hold still in your start position — measuring you…');return}
+  if(phase==='self')return;
+  if(phase==='cal'&&selfMode&&mode==='live'){goLive(t,false);return}
   if(phase==='cal'){if(mode==='file'){phase='live';goAt=0;startRec();if(timed)endAt=t+dur*1000;msg('Measured. Scoring the video…','good')}else{phase='count';goAt=t+3000;shown=0;msg('Get ready…');startRec();countCheck(t);return}}
   if(phase!=='live')return;
   const done=det.push(t,f);
@@ -684,7 +716,7 @@ function compose(t){
   rg.fillStyle='#fff';rg.font=F(u*1.7);rg.textAlign='left';rg.fillText(ex.name.toUpperCase(),u*.8,u*1.5);
   rg.textAlign='right';const right=(timed&&endAt!=null?fmtT(Math.max(0,(endAt-t)/1000))+'   ':'')+((timed||passby||S.target==='test')?`${reps.length} ${ex.unit||'reps'}`:`${reps.length}/${S.target}`)+(lastRep&&lastRep.rir?`   RIR ${lastRep.rir.label}`:'')+(lastRep?`   last ${lastRep.total}`:'');
   rg.fillText(right,W-u*.8,u*1.5);
-  if(phase==='count'){rg.textAlign='center';rg.font=F(H/3);rg.lineWidth=u/3;rg.strokeStyle='rgba(0,0,0,.6)';const n=String(Math.max(1,Math.ceil((goAt-t)/1000)));rg.strokeText(n,W/2,H/2);rg.fillText(n,W/2,H/2)}
+  if(phase==='count'||phase==='self'){rg.textAlign='center';rg.font=F(H/3);rg.lineWidth=u/3;rg.strokeStyle='rgba(0,0,0,.6)';const n=String(Math.max(1,Math.ceil((goAt-t)/1000)));rg.strokeText(n,W/2,H/2);rg.fillText(n,W/2,H/2)}
   else if(phase==='live'&&goAt&&t-goAt<700&&t>=goAt){rg.textAlign='center';rg.font=F(H/4);rg.fillStyle='#3ddc84';rg.fillText('GO',W/2,H/2)}
   if(flash&&t<flash.until){rg.fillStyle=flash.col;rg.fillRect(0,H-u*3.2,W,u*3.2);rg.fillStyle='#fff';rg.textAlign='center';rg.font=F(u*1.5);rg.fillText(flash.text,W/2,H-u*1.6)}
   rg.textAlign='right';rg.font=F(u*.9);rg.fillStyle='rgba(255,255,255,.75)';rg.fillText('FORM COACH',W-u*.6,H-(flash&&t<flash.until?u*4:u*.9));
@@ -728,6 +760,12 @@ function estRIR(list){
   if(prof&&Number.isFinite(prof.b)){const r=Math.max(0,Math.round(prof.a+prof.b*e.vl));return{n:r,label:r>=5?'5+':`~${r}`,vl:e.vl,cal:true}}
   const vl=e.vl;const band=vl<.15?['4+',5]:vl<.25?['~3',3]:vl<.35?['~2',2]:vl<.45?['~1',1]:['0–1',0];
   return{n:band[1],label:band[0],vl,cal:false}}
+function idleCheck(t){
+  if(phase!=='live'||timed||passby||mode!=='live'||testMode()||!liveAt)return false;
+  const since=lastRep?t-lastRep.at:t-liveAt,limit=lastRep?10000:20000;
+  if(since<limit)return false;
+  if(!reps.length){msg('No reps seen for 20 s, so the set was stopped.','bad');say('Set stopped');stop();screen('home');showErr('No reps were counted in 20 seconds after GO, so the set was stopped. Check the whole body is in shot and try again.');return true}
+  msg(`No rep for 10 s, so the set ended early at ${reps.length}. Opening your results…`,'good');say('Set ended');finish();return true}
 function testCheck(t){
   if(!testMode()||phase!=='live'||reps.length<3)return false;
   if(t-lastRep.at>8000){msg('Set over. Opening the 10RM test results…','good');say('Set over');finish();return true}
