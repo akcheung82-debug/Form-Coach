@@ -25,9 +25,9 @@ function buildSide(p){
   const nl=Math.hypot(sh[0],sh[1]),ha=Math.atan2(sh[0]/nl,-sh[1]/nl)*180/Math.PI+(p.headTilt??0);
   const head=[sh[0]+Math.sin(R(ha))*(LEN.neck+LEN.head),sh[1]-Math.cos(R(ha))*(LEN.neck+LEN.head)];
   const leg=(t,s,f)=>{const kn=P(hip,t,LEN.thigh),an=P(kn,s,LEN.shin),to=P(an,f??90,LEN.foot);return{kn,an,to}};
-  const arm=(u,f)=>{const el=P(sh,u,LEN.upper),wr=P(el,f,LEN.fore);return{el,wr}};
-  return{hip,sh,head,...leg(p.thigh??0,p.shin??0,p.foot),...arm(p.upper??0,p.fore??0),
-    far:{...leg(p.thigh2??p.thigh??0,p.shin2??p.shin??0,p.foot2??p.foot),...arm(p.upper2??p.upper??0,p.fore2??p.fore??0)}};
+  const arm=(u,f,h)=>{const el=P(sh,u,LEN.upper),wr=P(el,f,LEN.fore),ha=h??f;return{el,wr,hd:P(wr,ha,3.3),ht:P(wr,ha,6.2)}};
+  return{hip,sh,head,...leg(p.thigh??0,p.shin??0,p.foot),...arm(p.upper??0,p.fore??0,p.hand),
+    far:{...leg(p.thigh2??p.thigh??0,p.shin2??p.shin??0,p.foot2??p.foot),...arm(p.upper2??p.upper??0,p.fore2??p.fore??0,p.hand2??p.hand)}};
 }
 let GID=0;
 function anatomySVG(a){
@@ -37,10 +37,10 @@ function anatomySVG(a){
   const off=[1.6,-1.2],F={};for(const k in J.far)F[k]=[J.far[k][0]+off[0],J.far[k][1]+off[1]];
   const fsh=[J.sh[0]+off[0],J.sh[1]+off[1]],fhip=[J.hip[0]+off[0],J.hip[1]+off[1]];
   const pt=s=>Array.isArray(s)?s:[(J[s.at]||[0,0])[0]+((s.off||[0,0])[0]),(J[s.at]||[0,0])[1]+((s.off||[0,0])[1])];
-  const feetY=Math.max(J.an[1],J.to[1],F.an[1],F.to[1],J.wr[1]+.6,F.wr[1]+.6)+2.4; // hands count too (push-ups)
+  const feetY=Math.max(J.an[1],J.to[1],F.an[1],F.to[1],J.ht[1]-.4,F.ht[1]-.4)+2.4; // hands count too (push-ups)
   const floorY=p.floor??(feetY+(p.air||0));
   // bounding box: body, equipment, floor
-  const bpts=[J.head,J.sh,J.hip,J.kn,J.an,J.to,J.el,J.wr,F.kn,F.an,F.to,F.el,F.wr];
+  const bpts=[J.head,J.sh,J.hip,J.kn,J.an,J.to,J.el,J.wr,J.ht,F.kn,F.an,F.to,F.el,F.wr,F.ht];
   const epts=[];for(const e of equip){
     if(e.type==='rect'){const c=pt(e);epts.push([c[0]+e.x,c[1]+e.y],[c[0]+e.x+e.w,c[1]+e.y+e.h])}
     else if(e.type==='line'){epts.push(pt(e.from),pt(e.to))}
@@ -79,7 +79,7 @@ function anatomySVG(a){
       case'bar':return`<circle cx="${c[0]}" cy="${c[1]}" r="${r||1.6*k}" fill="#8a939b" stroke="#2b3036" stroke-width="${.5*k}"/>`;
       case'ball':return`<circle cx="${c[0]}" cy="${c[1]}" r="${r}" fill="url(#${id}b)" stroke="#7a560e" stroke-width="${.4*k}"/><path d="M${c[0]-r},${c[1]} Q${c[0]},${c[1]+r*.45} ${c[0]+r},${c[1]}" fill="none" stroke="#7a560e" stroke-width="${.35*k}" opacity=".6"/>`;
       case'kb':return`<path d="M${c[0]-r*.55},${c[1]-r*.4} Q${c[0]-r*.6},${c[1]-r*1.35} ${c[0]},${c[1]-r*1.35} Q${c[0]+r*.6},${c[1]-r*1.35} ${c[0]+r*.55},${c[1]-r*.4}" fill="none" stroke="${metal}" stroke-width="${.9*k}"/><circle cx="${c[0]}" cy="${c[1]+r*.25}" r="${r*.85}" fill="url(#${id}p)"/>`;
-      case'dbv':{const L=(e.len||9)*k,hw=2.6*k,hh=2.4*k,ang=e.rot||0;return`<g transform="translate(${c[0]},${c[1]}) rotate(${ang})"><rect x="${-.6*k}" y="${-L/2}" width="${1.2*k}" height="${L}" fill="#8a939b"/><rect x="${-hw}" y="${-L/2-hh}" width="${hw*2}" height="${hh}" rx="${.6*k}" fill="url(#${id}p)"/><rect x="${-hw}" y="${L/2}" width="${hw*2}" height="${hh}" rx="${.6*k}" fill="url(#${id}p)"/></g>`}
+      case'dbv':{const L=(e.len||9)*k,hw=3.4*k,hh=3.1*k,ang=e.rot||0;return`<g transform="translate(${c[0]},${c[1]}) rotate(${ang})"><rect x="${-.6*k}" y="${-L/2}" width="${1.2*k}" height="${L}" fill="#8a939b"/><rect x="${-hw}" y="${-L/2-hh}" width="${hw*2}" height="${hh}" rx="${.6*k}" fill="url(#${id}p)"/><rect x="${-hw}" y="${L/2}" width="${hw*2}" height="${hh}" rx="${.6*k}" fill="url(#${id}p)"/></g>`}
       case'sandbag':{const w=(e.w||16)*k,h=(e.h||8)*k;return`<g transform="translate(${c[0]},${c[1]}) rotate(${e.rot||0})"><rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" rx="${h*.45}" fill="#3b4a3a" stroke="#1f281f" stroke-width="${.5*k}"/><path d="M${-w*.3},${-h*.5} v${h} M${w*.3},${-h*.5} v${h}" stroke="#596d57" stroke-width="${.5*k}"/></g>`}
       case'rect':{const o=T(pt(e)),x=o[0]+e.x*k,y=o[1]+e.y*k;return`<rect x="${x}" y="${y}" width="${e.w*k}" height="${e.h*k}" rx="${(e.rx??1)*k}" fill="${e.fill||metal}" transform="rotate(${e.rot||0} ${x} ${y})"/>`}
       case'line':{const a1=T(pt(e.from)),b1=T(pt(e.to));return`<line x1="${a1[0]}" y1="${a1[1]}" x2="${b1[0]}" y2="${b1[1]}" stroke="${e.color||'#4a525b'}" stroke-width="${(e.w||.7)*k}" stroke-linecap="round"/>`}
@@ -90,10 +90,10 @@ function anatomySVG(a){
       case'rail':{const a1=T([e.x1,floorY-e.h]),b1=T([e.x2,floorY-e.h]);return`<rect x="${a1[0]}" y="${a1[1]}" width="${b1[0]-a1[0]}" height="${1.8*k}" fill="${metal2}"/><rect x="${a1[0]+2*k}" y="${a1[1]}" width="${1.6*k}" height="${fy-a1[1]}" fill="${metal2}"/><rect x="${b1[0]-3.6*k}" y="${a1[1]}" width="${1.6*k}" height="${fy-a1[1]}" fill="${metal2}"/>`}
       case'flywheel':return`<circle cx="${c[0]}" cy="${c[1]}" r="${r}" fill="url(#${id}p)"/><circle cx="${c[0]}" cy="${c[1]}" r="${r*.35}" fill="#5d6670"/>`;
     }return''}).join('');
-  const far=[cyl(fhip,F.kn,5.6,4,1),cyl(F.kn,F.an,3.7,2.2,1),cyl(F.an,F.to,1.9,1.3,1),cyl(fsh,F.el,3.6,2.8,1),cyl(F.el,F.wr,2.8,1.8,1)];
+  const far=[cyl(fhip,F.kn,5.6,4,1),cyl(F.kn,F.an,3.7,2.2,1),cyl(F.an,F.to,1.9,1.3,1),cyl(fsh,F.el,3.6,2.8,1),cyl(F.el,F.wr,2.8,1.8,1),cyl(F.wr,F.ht,2.0,1.5,1)];
   const nd=V(J.sh,J.head),nb=[J.sh[0]+nd.ux*1.5,J.sh[1]+nd.uy*1.5],nt=[J.head[0]-nd.ux*3.2,J.head[1]-nd.uy*3.2];
   const trunk=[cyl(J.hip,J.sh,7.4,8.0),cyl(nb,nt,3.4,2.9),cyl(J.hip,J.kn,6.0,4.2),cyl(J.kn,J.an,3.9,2.3),cyl(J.an,J.to,2.0,1.4)];
-  const armN=[cyl(J.sh,J.el,3.9,3.0),cyl(J.el,J.wr,3.0,2.0)];
+  const armN=[cyl(J.sh,J.el,3.9,3.0),cyl(J.el,J.wr,3.0,2.0),cyl(J.wr,J.ht,2.15,1.6),...(p.flatHand?[]:[cyl(J.hd,J.hd,2.45,2.45)])]; // hand, closed into a fist unless flat
   const hc=T(J.head),hr=LEN.head*k,hv=V(T(J.head),T(J.sh)),fwx=hv.uy,fwy=-hv.ux,hang=Math.atan2(hv.dy,hv.dx)*180/Math.PI-90;
   const face=`<path d="M${hc[0]+fwx*hr*.82-hv.ux*hr*.15},${hc[1]+fwy*hr*.82-hv.uy*hr*.15} l${fwx*hr*.32+hv.ux*hr*.18},${fwy*hr*.32+hv.uy*hr*.18} l${-fwx*hr*.28+hv.ux*hr*.22},${-fwy*hr*.28+hv.uy*hr*.22}" fill="#efe7df" stroke="#5f5650" stroke-width="${.45*k}" stroke-linejoin="round"/><path d="M${hc[0]+fwx*hr*.7+hv.ux*hr*.55},${hc[1]+fwy*hr*.7+hv.uy*hr*.55} Q${hc[0]+fwx*hr*.35+hv.ux*hr*.95},${hc[1]+fwy*hr*.35+hv.uy*hr*.95} ${hc[0]-fwx*hr*.2+hv.ux*hr*.7},${hc[1]-fwy*hr*.2+hv.uy*hr*.7}" fill="none" stroke="#8a7e74" stroke-width="${.4*k}"/><ellipse cx="${hc[0]-fwx*hr*.12}" cy="${hc[1]-fwy*hr*.12}" rx="${hr*.16}" ry="${hr*.24}" transform="rotate(${hang} ${hc[0]-fwx*hr*.12} ${hc[1]-fwy*hr*.12})" fill="#d8cbbf" stroke="#8a7e74" stroke-width="${.35*k}"/>`;
   let s=eq('back')+group(far,'#6f665f')+eq('behind')+group(trunk,'#5f5650');
