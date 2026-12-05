@@ -279,20 +279,22 @@ function unYaw(P,y,w=WIDTHS){
   return Q.map((p,i)=>HALF[i]?{...p,x:p.x-(nearSet.has(i)?1:-1)*y.dir*half[HALF[i]]*tn}:p)}
 function features(P,o={}){
   const vs=s=>KEY.reduce((a,k)=>a+fin(P[SIDE[s][k]].v,1),0);
-  const s=vs('l')>=vs('r')?'l':'r', oth=s==='l'?'r':'l';
+  const s=o.side||(vs('l')>=vs('r')?'l':'r'), oth=s==='l'?'r':'l', st=o.stick||null;
+  // hysteresis: once a choice is made, it needs clearly better evidence to change, so it can't flicker frame to frame
+  const keep=(key,good,v)=>{if(!st)return v>=.5;const was=st[key];const now=was===undefined?v>=.5:was?v>=.35:v>=.65;st[key]=now;return now};
   // a hidden near-side shoulder, elbow or wrist is swapped for the far-side one if that is clearly seen
   const seen={},J0=k=>P[SIDE[s][k]],K=k=>P[SIDE[oth][k]],sub={};
-  for(const k of['sh','el','wr','ear']){const a=J0(k),b=K(k);if(fin(a.v,1)>=.5)seen[k]=true;else if(fin(b.v,1)>=.5){sub[k]=b;seen[k]=true}else seen[k]=false}
+  for(const k of['sh','el','wr','ear']){const a=J0(k),b=K(k);if(keep('n'+k,0,fin(a.v,1)))seen[k]=true;else if(keep('f'+k,0,fin(b.v,1))){sub[k]=b;seen[k]=true}else seen[k]=false}
   const J=k=>sub[k]||J0(k);
   const sh=J('sh'),hp=J('hip'),kn=J('kn');
   const face=o.face||faceVote(P,s)||1;
   const femur=dist(hp,kn)||1,tibR=o.tib||.94;
   // ankle: use it only if it is visible and sits where a shin can put it; otherwise estimate it under the knee
-  const ankleOK=(a,k,f)=>fin(a.v,1)>=.5&&a.y>k.y&&dist(a,k)/f>tibR*.6&&dist(a,k)/f<tibR*1.7;
+  const ankleOK=(a,k,f,key)=>keep(key,0,fin(a.v,1))&&a.y>k.y&&dist(a,k)/f>tibR*.6&&dist(a,k)/f<tibR*1.7;
   const estA=(k,f)=>({x:k.x,y:k.y+f*tibR,v:0});
-  const aOK=ankleOK(J('an'),kn,femur),an=aOK?J('an'):estA(kn,femur);
-  const femB=dist(K('hip'),K('kn'))||1,bOK=ankleOK(K('an'),K('kn'),femB),anB=bOK?K('an'):estA(K('kn'),femB);
-  const footOK=aOK&&fin(J('he').v,1)>=.5&&fin(J('to').v,1)>=.5,footOKB=bOK&&fin(K('he').v,1)>=.5&&fin(K('to').v,1)>=.5;
+  const aOK=ankleOK(J('an'),kn,femur,'an'),an=aOK?J('an'):estA(kn,femur);
+  const femB=dist(K('hip'),K('kn'))||1,bOK=ankleOK(K('an'),K('kn'),femB,'anB'),anB=bOK?K('an'):estA(K('kn'),femB);
+  const footOK=aOK&&keep('ft',0,Math.min(fin(J('he').v,1),fin(J('to').v,1))),footOKB=bOK&&keep('ftB',0,Math.min(fin(K('he').v,1),fin(K('to').v,1)));
   const torso=dist(sh,hp)||1,tibia=dist(kn,an)||1,upper=dist(sh,J('el'))||1,fore=dist(J('el'),J('wr')),wr=J('wr');
   const mid={x:(an.x+J('to').x)/2,y:(an.y+J('to').y)/2},leg=femur+tibia;
   const dx=an.x-sh.x,lineY=Math.abs(dx)>1e-6?sh.y+(an.y-sh.y)*(hp.x-sh.x)/dx:hp.y;
@@ -400,7 +402,8 @@ const MODELS={fast:'https://storage.googleapis.com/mediapipe-models/pose_landmar
 const BONES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[29,31],[27,31],[28,30],[30,32],[28,32],[7,11],[8,12]];
 
 const video=$('#video'),cv=$('#cv'),g=cv.getContext('2d');
-let phase='cal',goAt=0,shown=0,actx=null,selfMode=false,liveAt=0;const beepLog=[];
+let phase='cal',goAt=0,shown=0,actx=null,selfMode=false,liveAt=0,nearSide=null,sideAcc=0,stick={};
+function resetStick(){nearSide=null;sideAcc=0;stick={}}const beepLog=[];
 let faceLock=0,yawSide=null,yawLock=null,yawNote='',passby=false,passStart=0,lastSeen=0,timed=false,dur=30,endAt=null,warned=false,LM=null,run=false,stream=null,exKey='squat',ex=EX.squat,reps=[],det=null,cal=null,smooth=null,lastTs=0,mode='live',wake=null,lastRep=null;
 
 function segInit(id,key){const el=$(id);const paint=()=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[key]));
@@ -582,7 +585,7 @@ const inFrame=L=>[0,11,12,23,24,27,28].every(i=>L[i]&&L[i].x>.02&&L[i].x<.98&&L[
 async function start(m,file){
   ex=sessionEx(EX[exKey]);passby=!!(ex.travel&&S.film==='pass');passStart=0;lastSeen=0;
   mode=m;reps=[];lastRep=null;cal=new Cal();det=new Reps(ex);smooth=null;
-  phase=m==='live'?'setup':'cal';selfMode=false;liveAt=0;setupBar(m==='live');shown=0;goAt=0;flash=null;faceLock=0;yawLock=null;yawSide=null;yawNote='';lastP=null;$('#count').hidden=true;if(rec)stopRec(false);
+  resetStick();phase=m==='live'?'setup':'cal';selfMode=false;liveAt=0;setupBar(m==='live');shown=0;goAt=0;flash=null;faceLock=0;yawLock=null;yawSide=null;yawNote='';lastP=null;$('#count').hidden=true;if(rec)stopRec(false);
   timed=(ex.group==='hyrox')&&!passby;dur=+S.dur;endAt=null;warned=false;$('#hudTime').hidden=!timed;$('#hudTime').textContent=fmtT(dur);
   $('#hudEx').textContent=ex.name+(ex.viewMode?` · ${ex.viewMode}`:'');$('#hudAng').textContent=client()?client().name:'Guest';$('#hudReps').textContent=(timed||passby||S.target==='test')?'0':`0/${S.target}`;$('#hudUnit').textContent=ex.unit||'reps';$('#hudScore').textContent='–';$('#flip').hidden=m!=='live';
   screen('live');say('');
@@ -648,7 +651,7 @@ function handle(res,t){
   if(!L){smooth=null;lastP=null;if(!lastRep)msg('Step into the frame — whole body, side-on');return}
   const Wd=cv.width,Ht=cv.height;
   let P=L.map(p=>({x:p.x*Wd,y:p.y*Ht,v:fin(p.visibility,1)}));
-  if(smooth&&smooth.length===P.length)P=P.map((p,i)=>({x:smooth[i].x+.6*(p.x-smooth[i].x),y:smooth[i].y+.6*(p.y-smooth[i].y),v:p.v}));
+  if(smooth&&smooth.length===P.length)P=P.map((p,i)=>({x:smooth[i].x+.6*(p.x-smooth[i].x),y:smooth[i].y+.6*(p.y-smooth[i].y),v:smooth[i].v+.25*(p.v-smooth[i].v)}));
   smooth=P;
   let f;
   if(ex.viewMode)f=featuresFront(P);
@@ -661,7 +664,10 @@ function handle(res,t){
         yawSide={near,dir:Math.sign(P[SIDE[near].hip].x-P[SIDE[far].hip].x+P[SIDE[near].sh].x-P[SIDE[far].sh].x)||1}}
       if(yawLock&&phase!=='live')yawNote=`Camera about ${Math.round(yawLock)}° off side-on: angles corrected for it.`}
     const yawRaw=det&&det.state==='top'?yawEst(P,W):NaN,Pc=yawLock?unYaw(P,{deg:yawLock,...yawSide},W):P,c=yawLock?Math.cos(yawLock/D):1,hx=(P[23].x+P[24].x)/2;
-    f=features(Pc,{face:faceLock||vote||1,tib});f.vote=vote;f.yawRaw=yawRaw;
+    {const vsd=sd=>KEY.reduce((a,k)=>a+fin(P[SIDE[sd][k]].v,1),0),d=vsd('l')-vsd('r');
+      if(!nearSide)nearSide=d>=0?'l':'r';sideAcc=clamp(sideAcc+d,-12,12);
+      if(nearSide==='l'&&sideAcc<-8)nearSide='r';else if(nearSide==='r'&&sideAcc>8)nearSide='l'} // only changes if the other side stays clearly better (athlete turned round)
+    f=features(Pc,{face:faceLock||vote||1,tib,side:nearSide,stick});f.vote=vote;f.yawRaw=yawRaw;
     if(yawLock&&f.est)f.est=f.est.map(([i,x,y])=>[i,hx+(x-hx)*c,y]);}
   draw(g,P,f);lastP=P;lastF=f;
   $('#hudAng').textContent=ex.show(f);
