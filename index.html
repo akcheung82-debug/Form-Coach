@@ -142,6 +142,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
       <div><span class="lbl">Tracking</span><div class="seg" id="accSeg"><button data-v="fast">Fast</button><button data-v="accurate">Accurate</button></div></div>
       <div><span class="lbl">Camera view</span><div class="seg" id="viewSeg"><button data-v="side">Side</button><button data-v="front">Front</button><button data-v="back">Back</button></div></div>
       <div><span class="lbl">Save video of the set</span><div class="seg" id="recSeg"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+      <div><span class="lbl">Coaching notes at the end of the video</span><div class="seg" id="cardsSeg"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
       <div><span class="lbl">Spoken cues</span><div class="seg" id="voiceSeg"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
     </div>
     <div class="tabs" id="tabSeg" role="tablist"><button data-v="gym" role="tab">Gym lifts</button><button data-v="hyrox" role="tab">Hyrox stations</button></div>
@@ -210,10 +211,11 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
     <div class="note" id="progNote" hidden></div>
     <div hidden>
     </div>
+    <p class="note" id="vidBusy" hidden></p>
     <section id="vidWrap" hidden>
       <h2 style="margin-top:24px">Your set on video</h2>
       <video id="playback" controls playsinline preload="metadata"></video>
-      <div class="row" style="margin-top:10px"><button class="btn red" id="saveVid">Save video</button><span class="small mut" id="vidNote"></span></div>
+      <div class="row" style="margin-top:10px"><button class="btn red" id="saveVid">Save video</button><button class="btn ghost" id="cardBtn2">Save coaching card</button><span class="small mut" id="vidNote"></span></div>
     </section>
     <div class="panel" id="overall"></div>
     <section id="lrWrap" hidden><h2 style="margin-top:28px">Left vs right</h2><div id="lr"></div></section>
@@ -229,6 +231,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
     <div class="chips" id="chips"></div>
     <div class="row" style="margin-top:24px">
       <button class="btn red" id="again">Go again</button>
+      <button class="btn ghost" id="cardBtn">Save coaching card</button>
       <button class="btn ghost" id="copy">Copy summary</button>
       <button class="btn ghost" id="home2">All lifts</button>
     </div>
@@ -395,7 +398,7 @@ const $=s=>document.querySelector(s);
 const col=v=>v>=.85?'var(--ok)':v>=.6?'var(--amb)':'var(--red)';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('fc.'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('fc.'+k,JSON.stringify(v))}catch{}}};
-const S=Object.assign({src:'live',cam:'user',acc:'accurate',voice:'on',target:'5',tab:'gym',dur:'30',rec:'on',film:'pass',view:'side'},store.get('settings',{}));
+const S=Object.assign({src:'live',cam:'user',acc:'accurate',voice:'on',target:'5',tab:'gym',dur:'30',rec:'on',cards:'on',film:'pass',view:'side'},store.get('settings',{}));
 const VER='0.10.14',BASE=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}`;
 const MODELS={fast:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
   accurate:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'};
@@ -408,7 +411,7 @@ let faceLock=0,yawSide=null,yawLock=null,yawNote='',passby=false,passStart=0,las
 
 function segInit(id,key){const el=$(id);const paint=()=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[key]));
   el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.v;store.set('settings',S);paint()});paint()}
-segInit('#srcSeg','src');segInit('#camSeg','cam');segInit('#accSeg','acc');segInit('#voiceSeg','voice');segInit('#repSeg','target');segInit('#durSeg','dur');segInit('#recSeg','rec');segInit('#filmSeg','film');segInit('#viewSeg','view');$('#viewSeg').addEventListener('click',()=>setTimeout(renderGrid));
+segInit('#srcSeg','src');segInit('#camSeg','cam');segInit('#accSeg','acc');segInit('#voiceSeg','voice');segInit('#repSeg','target');segInit('#durSeg','dur');segInit('#recSeg','rec');segInit('#cardsSeg','cards');segInit('#filmSeg','film');segInit('#viewSeg','view');$('#viewSeg').addEventListener('click',()=>setTimeout(renderGrid));
 
 const NOTES={gym:'Strength and conditioning lifts. Film side-on.',hyrox:'In race order. Timed sets: every stride, pull, stroke or rep in the time is scored. Sled push, burpee broad jumps, farmers carry and sandbag lunges use the filming option: pass-by scores the athlete as they move through the shot.'};
 const PARTS=['Legs','Glutes & hamstrings','Chest','Back','Shoulders','Arms','Core','Conditioning','Other'];
@@ -738,7 +741,8 @@ $('#saveVid').onclick=async()=>{
   if(!recBlob)return;const ext=recType.includes('mp4')?'mp4':'webm',d=new Date();
   const name=`FormCoach-${exKey}-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}-${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}.${ext}`;
   const file=new File([recBlob],name,{type:recType});
-  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Form Coach set'});return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){const withText=summaryText&&navigator.canShare({files:[file],text:summaryText});
+    await navigator.share(withText?{files:[file],title:'Form Coach set',text:summaryText}:{files:[file],title:'Form Coach set'});return}}catch(e){if(e&&e.name==='AbortError')return}
   const a=document.createElement('a');a.href=recUrl;a.download=name;document.body.appendChild(a);a.click();a.remove();
   $('#vidNote').textContent='Saved to your Downloads.';
 };
@@ -799,15 +803,111 @@ function finish(){
   stop();results();
   const c0=client();if(c0&&sessionRec){c0.history.unshift(sessionRec);if(c0.history.length>1000)c0.history.length=1000;saveDB()}
   renderProps();
-  $('#vidWrap').hidden=true;stopRec(true).then(showVideo);
+  $('#vidWrap').hidden=true;
+  (rec&&coachData&&S.cards!=='off'?playCards():Promise.resolve()).then(()=>stopRec(true)).then(showVideo);
 }
 $('#finish').onclick=finish;
+
+// ── coaching notes: slides added to the end of the video, and a one-page coaching card image ──
+const rirTxt=l=>{const n=String(l).replace('~','');return `about ${n} ${n==='1'?'rep':'reps'} left in the tank`};
+const CF={h:'"Barlow Condensed",Impact,sans-serif',b:'Inter,system-ui,sans-serif'},hcol=v=>v>=.85?'#3ddc84':v>=.6?'#ffb020':'#ff4d63';
+const fH=(w,sz)=>`${w} ${Math.round(sz)}px ${CF.h}`,fB=(w,sz)=>`${w} ${Math.round(sz)}px ${CF.b}`;
+function wrapLines(c,text,maxW){const out=[];for(const para of String(text).split('\n')){const words=para.split(/\s+/);let line='';
+  for(const w of words){const t=line?line+' '+w:w;if(c.measureText(t).width>maxW&&line){out.push(line);line=w}else line=t}out.push(line)}return out}
+// lays out text blocks in a box, shrinking them together until they fit; returns the height used
+function blocks(c,B,x,y,w,h,draw=true){let k=1,lay,yy;
+  for(let it=0;it<14;it++){yy=0;lay=B.map(b=>{const sz=b.size*k;c.font=b.font(sz);const L=wrapLines(c,b.t,w-(b.indent||0)*k);const r={b,sz,L,y:yy+(b.before||0)*k};yy=r.y+L.length*sz*(b.lh||1.25)+(b.after||0)*k;return r});
+    if(!h||yy<=h)break;k*=.92}
+  if(draw)for(const r of lay){c.font=r.b.font(r.sz);c.fillStyle=r.b.col||'#fff';c.textAlign=r.b.align||'left';c.textBaseline='alphabetic';
+    const xx=r.b.align==='center'?x+w/2:x+(r.b.indent||0)*k;
+    if(r.b.dot){c.beginPath();c.fillStyle=r.b.dot;c.arc(x+r.sz*.4,y+r.y+r.sz*.62,r.sz*.28,0,7);c.fill();c.fillStyle=r.b.col||'#fff'}
+    r.L.forEach((l,i)=>c.fillText(l,xx,y+r.y+r.sz*.95+i*r.sz*(r.b.lh||1.25)))}
+  return yy}
+function ring(c,cx,cy,R,v,txt){c.lineWidth=R*.16;c.strokeStyle='rgba(255,255,255,.14)';c.beginPath();c.arc(cx,cy,R,0,7);c.stroke();
+  c.strokeStyle=hcol(v);c.lineCap='round';c.beginPath();c.arc(cx,cy,R,-Math.PI/2,-Math.PI/2+Math.PI*2*v);c.stroke();
+  c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.font=fH(700,R*.95);c.fillText(txt,cx,cy+R*.04);c.textBaseline='alphabetic'}
+function chipsRow(c,T,cx,y,maxW,sz){const n=T.length;if(!n)return 0;const gap=sz*.3,cw=Math.min(sz*2.4,(maxW-gap*(n-1))/n),x0=cx-(cw*n+gap*(n-1))/2;
+  T.forEach((v,i)=>{const x=x0+i*(cw+gap);c.fillStyle=hcol(v/100);c.beginPath();c.roundRect?c.roundRect(x,y,cw,sz*1.6,sz*.3):c.rect(x,y,cw,sz*1.6);c.fill();
+    c.fillStyle='#0b0c10';c.textAlign='center';c.font=fH(700,Math.min(sz*.95,cw*.5));c.fillText(v,x+cw/2,y+sz*1.12)});return sz*1.6}
+function slideList(){const d=coachData;if(!d)return[];const L=[{k:'title',ms:4000}];if(d.good.length)L.push({k:'good',ms:3500});
+  d.fixes.forEach((f,i)=>L.push({k:'fix',i,ms:6500}));if(d.eff.length)L.push({k:'eff',ms:6500});if(d.lr.length)L.push({k:'lr',ms:5000});L.push({k:'end',ms:3500});return L}
+function drawSlide(c,W,H,sl,t,idx,n){
+  const d=coachData,u=Math.min(W,H)/17,pad=u*1.1,land=W>H*1.15;
+  c.globalAlpha=1;c.fillStyle='#0b0c10';c.fillRect(0,0,W,H);c.fillStyle='#d61f3a';c.fillRect(0,0,W,u*.22);
+  c.globalAlpha=Math.min(1,t/350);
+  c.font=fH(700,u*.75);c.fillStyle='rgba(255,255,255,.55)';c.textAlign='left';c.fillText(`FORM COACH · ${d.ex.toUpperCase()}`,pad,pad+u*.5);
+  c.textAlign='right';c.fillText(`${idx}/${n}`,W-pad,pad+u*.5);
+  const cw=Math.min(W-pad*2,u*(land?24:20)),x=(W-cw)/2,y=pad+u*1.6,h=H-y-pad-u*.9;
+  c.font=fB(500,u*.55);c.fillStyle='rgba(255,255,255,.4)';c.textAlign='center';c.fillText([d.client,fmtD(d.date)].filter(Boolean).join(' · '),W/2,H-pad*.8);
+  if(sl.k==='title'){
+    if(land){const R=Math.min(h*.36,cw*.18);ring(c,x+R*1.2,y+h/2,R,d.total/100,d.total);
+      blocks(c,[{t:d.grade,font:s=>fH(700,s),size:u*1.9,col:hcol(d.total/100),after:u*.3},{t:d.sub,font:s=>fB(500,s),size:u*.8,col:'rgba(255,255,255,.75)',after:u*.5},{t:d.lines[0],font:s=>fB(500,s),size:u*.95}],x+R*2.7,y+u*.4,cw-R*2.7,h-u*2.6);
+      chipsRow(c,d.T,x+R*2.7+(cw-R*2.7)/2,y+h-u*1.8,cw-R*2.7,u)}
+    else{const R=Math.min(h*.2,cw*.3);ring(c,W/2,y+R+u*.4,R,d.total/100,d.total);const ty=y+R*2+u*1.4;
+      const used=blocks(c,[{t:d.grade,font:s=>fH(700,s),size:u*1.9,col:hcol(d.total/100),align:'center',after:u*.3},{t:d.sub,font:s=>fB(500,s),size:u*.8,col:'rgba(255,255,255,.75)',align:'center',after:u*.6},{t:d.lines[0],font:s=>fB(500,s),size:u*.95,align:'center'}],x,ty,cw,h-(ty-y)-u*2.4);
+      chipsRow(c,d.T,W/2,Math.min(ty+used+u*.8,y+h-u*1.6),cw,u)}
+  }else if(sl.k==='good'){
+    blocks(c,[{t:'WHAT WENT WELL',font:s=>fH(700,s),size:u*1.7,col:'#3ddc84',after:u*.6},...d.good.slice(0,5).map(g=>({t:`${g.label}  ${g.pts}/${g.w}`,font:s=>fB(600,s),size:u*1.05,indent:u*1.2,dot:'#3ddc84',after:u*.35})),
+      ...(d.rir?[{t:`Effort: ${rirTxt(d.rir)} at the end of the set.`,font:s=>fB(500,s),size:u*.85,col:'rgba(255,255,255,.7)',before:u*.4}]:[])],x,y+u*.4,cw,h-u*.4)}
+  else if(sl.k==='fix'){const f=d.fixes[sl.i];
+    blocks(c,[{t:`FIX ${sl.i+1} OF ${d.fixes.length} · +${f.pts} POINTS AVAILABLE`,font:s=>fH(700,s),size:u*.85,col:'#ff4d63',after:u*.25},
+      {t:f.cue,font:s=>fH(700,s),size:u*1.9,lh:1.1,after:u*.55},
+      {t:`What we saw: ${f.label.toLowerCase()}, worst on rep ${f.rep}: ${f.val}.`,font:s=>fB(500,s),size:u*.75,col:'rgba(255,255,255,.65)',after:u*.6},
+      {t:'HOW TO FIX IT',font:s=>fH(700,s),size:u*.85,col:'#ffd23f',after:u*.12},{t:f.fix,font:s=>fB(500,s),size:u*.95,after:u*.55},
+      ...(f.drill?[{t:'DRILL',font:s=>fH(700,s),size:u*.85,col:'#ffd23f',after:u*.12},{t:f.drill,font:s=>fB(500,s),size:u*.95}]:[])],x,y,cw,h)}
+  else if(sl.k==='eff'){
+    blocks(c,[{t:'RACE EFFICIENCY',font:s=>fH(700,s),size:u*1.6,col:'#ffd23f',after:u*.5},...d.eff.slice(0,3).flatMap(e=>[{t:e.h,font:s=>fH(700,s),size:u*1.2,after:u*.1},{t:e.p,font:s=>fB(500,s),size:u*.85,col:'rgba(255,255,255,.8)',after:u*.5}])],x,y,cw,h)}
+  else if(sl.k==='lr'){
+    blocks(c,[{t:'LEFT VS RIGHT',font:s=>fH(700,s),size:u*1.6,col:'#ffd23f',after:u*.5},...d.lr.map(l=>({t:l,font:s=>fB(600,s),size:u*1,indent:u*1.2,dot:'#ffd23f',after:u*.35})),
+      {t:'See the results page for likely causes, quick checks and a plan to fix it.',font:s=>fB(500,s),size:u*.8,col:'rgba(255,255,255,.65)',before:u*.4}],x,y,cw,h)}
+  else{const f=d.fixes[0];
+    blocks(c,[{t:f?'NEXT SET, FOCUS ON':'NEXT SET',font:s=>fH(700,s),size:u*1.1,col:'rgba(255,255,255,.6)',align:'center',after:u*.3},
+      {t:f?`“${f.cue}”`:'Keep this form as the weight goes up',font:s=>fH(700,s),size:u*2.1,lh:1.1,align:'center',after:u*.8},
+      {t:'Filmed and scored with Form Coach',font:s=>fH(700,s),size:u*.9,col:'#d61f3a',align:'center'}],x,y+h*.22,cw,h*.78)}
+  c.globalAlpha=1;
+  const p=Math.min(1,t/sl.ms);c.fillStyle='rgba(255,255,255,.15)';c.fillRect(0,H-u*.16,W,u*.16);c.fillStyle='#d61f3a';c.fillRect(0,H-u*.16,W*p,u*.16)}
+async function playCards(){
+  const L=slideList();if(!L.length)return;try{await document.fonts?.ready}catch{}
+  const total=L.reduce((a,s)=>a+s.ms,0),busy=$('#vidBusy');busy.hidden=false;const t0=performance.now();
+  await new Promise(done=>{const iv=setInterval(()=>{const t=performance.now()-t0;
+    busy.textContent=`Adding the coaching notes to the end of the video… ${Math.max(0,Math.ceil((total-t)/1000))} s`;
+    if(t>=total){clearInterval(iv);done();return}let a=0,i=0;while(i<L.length-1&&t>=a+L[i].ms){a+=L[i].ms;i++}
+    drawSlide(rg,rc.width,rc.height,L[i],t-a,i+1,L.length)},33)});
+  busy.hidden=true}
+function coachCard(){
+  const d=coachData;if(!d)return null;const W=1080,c0=document.createElement('canvas');c0.width=W;c0.height=7000;const c=c0.getContext('2d'),u=W/17,x=u*1.1,w=W-u*2.2;
+  c.fillStyle='#0b0c10';c.fillRect(0,0,W,c0.height);c.fillStyle='#d61f3a';c.fillRect(0,0,W,u*1.9);
+  c.fillStyle='#fff';c.font=fH(700,u*1.05);c.textAlign='left';c.fillText('FORM COACH',x,u*1.25);c.font=fH(600,u*.75);c.textAlign='right';c.fillText('COACHING NOTES',W-x,u*1.22);
+  let y=u*2.9;const put=(B,gap=u*.4)=>{y+=blocks(c,B,x,y,w,0)+gap};
+  put([{t:d.ex.toUpperCase(),font:s=>fH(700,s),size:u*1.7,after:u*.1},{t:[d.client,fmtD(d.date)].filter(Boolean).join(' · '),font:s=>fB(500,s),size:u*.7,col:'rgba(255,255,255,.6)'}]);
+  const R=u*2.1;ring(c,x+R,y+R,R,d.total/100,d.total);
+  blocks(c,[{t:d.grade,font:s=>fH(700,s),size:u*1.5,col:hcol(d.total/100),after:u*.2},{t:d.sub,font:s=>fB(500,s),size:u*.7,col:'rgba(255,255,255,.75)'}],x+R*2.5,y+R*.45,w-R*2.5,0);
+  y+=R*2+u*.9;y+=chipsRow(c,d.T,W/2,y,w,u*.85)+u*.8;
+  put([{t:d.lines.join(' '),font:s=>fB(500,s),size:u*.78,col:'rgba(255,255,255,.88)'}],u*.8);
+  if(d.good.length)put([{t:'WHAT WENT WELL',font:s=>fH(700,s),size:u*1.1,col:'#3ddc84',after:u*.3},...d.good.map(g=>({t:`${g.label}  ${g.pts}/${g.w}`,font:s=>fB(600,s),size:u*.78,indent:u*.9,dot:'#3ddc84',after:u*.2}))],u*.7);
+  d.fixes.forEach((f,i)=>{    const B=[{t:`FIX ${i+1} · +${f.pts} POINTS`,font:s=>fH(700,s),size:u*.75,col:'#ff4d63',after:u*.15},{t:f.cue,font:s=>fH(700,s),size:u*1.3,lh:1.1,after:u*.3},
+      {t:`What we saw: ${f.label.toLowerCase()}, worst on rep ${f.rep}: ${f.val}.`,font:s=>fB(500,s),size:u*.62,col:'rgba(255,255,255,.6)',after:u*.35},
+      {t:`How to fix it: ${f.fix}`,font:s=>fB(500,s),size:u*.72,after:u*.25},...(f.drill?[{t:`Drill: ${f.drill}`,font:s=>fB(600,s),size:u*.72,col:'#ffd23f'}]:[])];
+    const bh=blocks(c,B,x+u*.5,0,w-u*1,0,false);c.fillStyle='rgba(255,255,255,.07)';c.beginPath();c.roundRect?c.roundRect(x,y,w,bh+u,u*.4):c.rect(x,y,w,bh+u);c.fill();
+    blocks(c,B,x+u*.5,y+u*.5,w-u*1,0);y+=bh+u*1.4});
+  if(d.eff.length)put([{t:'RACE EFFICIENCY',font:s=>fH(700,s),size:u*1.1,col:'#ffd23f',after:u*.3},...d.eff.flatMap(e=>[{t:e.h,font:s=>fH(700,s),size:u*.9,after:u*.05},{t:e.p,font:s=>fB(500,s),size:u*.7,col:'rgba(255,255,255,.8)',after:u*.35}])],u*.5);
+  if(d.lr.length)put([{t:'LEFT VS RIGHT',font:s=>fH(700,s),size:u*1.1,col:'#ffd23f',after:u*.3},...d.lr.map(l=>({t:l,font:s=>fB(600,s),size:u*.75,indent:u*.9,dot:'#ffd23f',after:u*.2}))],u*.5);
+  if(d.rir)put([{t:`Effort: ${rirTxt(d.rir)} at the end of the set.`,font:s=>fB(500,s),size:u*.7,col:'rgba(255,255,255,.7)'}]);
+  y+=u*.3;c.fillStyle='#d61f3a';c.font=fH(700,u*.8);c.textAlign='center';c.fillText('Filmed and scored with Form Coach',W/2,y+u*.6);y+=u*1.4;
+  const out=document.createElement('canvas');out.width=W;out.height=Math.ceil(y);out.getContext('2d').drawImage(c0,0,0);return out}
+async function saveCard(btn){
+  try{await document.fonts?.ready}catch{}const cv2=coachCard();if(!cv2){btn.textContent='No reps to report';setTimeout(()=>btn.textContent='Save coaching card',1500);return}
+  const blob=await new Promise(r=>cv2.toBlob(r,'image/png'));const d=new Date();
+  const name=`FormCoach-notes-${exKey}-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.png`,file=new File([blob],name,{type:'image/png'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Form Coach notes'});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)}
+$('#cardBtn').onclick=e=>saveCard(e.currentTarget);$('#cardBtn2').onclick=e=>saveCard(e.currentTarget);
 $('#quit').onclick=()=>{stop();stopRec(false);screen('home')};
 $('#flip').onclick=async()=>{S.cam=S.cam==='user'?'environment':'user';store.set('settings',S);segInit('#camSeg','cam');try{await openCam();smooth=null}catch(e){msg(e.message,'bad')}};
 $('#again').onclick=()=>pick(exKey);
 $('#home2').onclick=()=>{renderClientBar();screen('home')};
 
-let summaryText='',testAns=null,sessionRec=null,lrLines=[];
+let summaryText='',testAns=null,sessionRec=null,lrLines=[],coachData=null;
 // ── what an imbalance usually means, how to check it, and how to fix it (o = the other side) ──
 const ADVICE={
  'Hip shift':(sd,o)=>({title:`Hips shifting to the ${sd}`,
@@ -950,7 +1050,7 @@ function results(){
   const n=reps.length,cl=client();
   if(!n){$('#ringT').textContent='–';$('#ringV').style.strokeDashoffset=326.7;$('#resGrade').textContent='No full reps seen';
     $('#resSub').textContent=`Make sure your whole body is in shot, side-on, and that you start from a still ${ex.name.toLowerCase()} start position.`;
-    $('#fixes').innerHTML=$('#crits').innerHTML=$('#chips').innerHTML=$('#good').innerHTML='';$('#overall').hidden=true;summaryText='';return}
+    $('#fixes').innerHTML=$('#crits').innerHTML=$('#chips').innerHTML=$('#good').innerHTML='';$('#overall').hidden=true;summaryText='';coachData=null;return}
   $('#overall').hidden=false;const target=+S.target;
   const rows=ex.criteria.map((c,i)=>{const M=reps.map((r,j)=>[r.parts[i],j]).filter(([p])=>p.sc!=null);
     if(!M.length)return{c,avg:null,na:true,pts:0,lost:0,worst:reps[0].parts[i],wi:0};
@@ -1017,6 +1117,11 @@ function results(){
   sessionRec={id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),date:new Date().toISOString(),ex:exKey,tags:tagSummary||null,yaw:yawLock||0,cov:Math.round(cov*100),view:ex.viewMode||null,lr:lrLines.length?lrLines:null,name:ex.name+(ex.viewMode?` (${ex.viewMode} view)`:''),score:total,n,unit,timed:timed?dur:0,passby:!!passby,rate:timed?rate:null,
     rir:(rirOn()&&!testMode()&&lastRep&&lastRep.rir)?lastRep.rir.label:null,best:T[bi],worst:T[wi],top:top.map(r=>r.worst.cue),crit:rows.map(r=>[r.c.id,r.avg==null?null:Math.round(r.avg*100)])};
   summaryText=(cl?cl.name+' · ':'')+`${ex.name}: ${total}/100 ${timed?`(${dur} s timed set, ${n} ${unit})`:`over ${n} ${unit}`}\n${lines.join(' ')}\n\n`+(good.length?`Good: ${good.map(r=>r.c.label).join(', ')}\n`:'')+rows.map(r=>`${r.c.label}: ${Math.round(r.pts)}/${r.c.w}`).join('\n')+(effTips.length&&effOn?`\nRace efficiency: ${effTips.map(x=>x.h).join('; ')}`:'')+(rirOn()&&!testMode()&&lastRep&&lastRep.rir?`\nEstimated reps in reserve at the end: ${lastRep.rir.label}`:'')+(lrLines.length?`\nLeft vs right: ${lrLines.join('; ')}`:'')+(top.length?`\nNeeds improving: ${top.map(r=>`${r.c.label} (${r.worst.cue})`).join('; ')}`:'');
+  const fixes=top.map(r=>({cue:r.worst.cue,label:r.c.label,val:r.worst.val,rep:r.wi+1,fix:r.c.fix,drill:r.c.drill,pts:Math.round(r.lost)}));
+  coachData={ex:ex.name+(ex.viewMode?` (${ex.viewMode} view)`:''),client:cl?cl.name:'',date:new Date().toISOString(),total,grade:$('#resGrade').textContent,sub:$('#resSub').textContent.replace(/^[^·]*· /,cl?'':'$&'),
+    lines,good:good.map(r=>({label:r.c.label,pts:Math.round(r.pts),w:r.c.w})),fixes,eff:effOn?effTips:[],lr:lrLines.slice(),T,
+    rir:(rirOn()&&!testMode()&&lastRep&&lastRep.rir)?lastRep.rir.label:null};
+  if(fixes.length)summaryText+=`\n\nHow to improve:\n`+fixes.map((f,i)=>`${i+1}. ${f.cue}. ${f.fix}${f.drill?` Drill: ${f.drill}`:''}`).join('\n');
 }
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summaryText);$('#copy').textContent='Copied'}catch{$('#copy').textContent='Copy failed'}setTimeout(()=>$('#copy').textContent='Copy summary',1500)};
 renderClientBar();renderProps();
