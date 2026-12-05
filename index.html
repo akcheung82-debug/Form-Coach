@@ -230,6 +230,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
       <div class="row" style="margin-top:10px"><button class="btn red" id="saveVid">Save video</button><button class="btn ghost" id="saveAll" hidden>Save all videos</button><button class="btn ghost" id="cardBtn2">Save coaching card</button><span class="small mut" id="vidNote"></span></div>
     </section>
     <div class="panel" id="overall"></div>
+    <section id="buildWrap" hidden><h2 style="margin-top:28px">Their build and this lift</h2><div id="build"></div></section>
     <section id="lrWrap" hidden><h2 style="margin-top:28px">Left vs right</h2><div id="lr"></div></section>
     <section id="effortWrap" hidden><h2 style="margin-top:28px" id="effortH">Effort and reps in reserve</h2><div id="effort"></div></section>
     <section id="effWrap" hidden><h2 style="margin-top:28px">Race efficiency</h2><div id="eff"></div></section>
@@ -511,6 +512,50 @@ $('#impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
       else{const ids=new Set(ex0.history.map(h=>h.id));ex0.history=ex0.history.concat(c.history.filter(h=>!ids.has(h.id))).sort((a,b)=>b.date.localeCompare(a.date));ex0.rir={...c.rir,...ex0.rir};ex0.ratios=ex0.ratios||c.ratios;merged++}}
     saveDB();renderClientBar();if(client())renderClient();$('#cMsg').innerHTML=`<p class="note">Imported: ${added} new client${added===1?'':'s'}, ${merged} merged.</p>`}
   catch(err){$('#cMsg').innerHTML=`<p class="err">${esc(err.message||'Could not read that file.')}</p>`}};
+// ── "their build and this lift": why the same lean can be right for one person and wrong for another ──
+function squatFig(r,lean,x0,lab,hot){ // bottom of a squat, thighs parallel, shins 30° forward, bar stacked over mid-foot
+  const k=72,T=r.tibia*k,F=r.femur*k,L=k,gy=196,an=[x0,gy-6],kn=[an[0]+T*Math.sin(30/D),an[1]-T*Math.cos(30/D)],hp=[kn[0]-F,kn[1]],
+    sh=[hp[0]+L*Math.sin(lean/D),hp[1]-L*Math.cos(lean/D)],hd=[sh[0]+13*Math.sin(lean/D),sh[1]-13*Math.cos(lean/D)],c=hot?'var(--red)':'var(--ink)';
+  const ln=(a,b,w=5)=>`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+  return `<line x1="${an[0]}" y1="${gy+4}" x2="${an[0]}" y2="${sh[1]-16}" stroke="var(--mut)" stroke-dasharray="3 4" stroke-width="1.5"/>`
+    +ln([an[0]-9,gy],[an[0]+16,gy],4)+ln(an,kn)+ln(kn,hp,6)+ln(hp,sh,7)
+    +`<circle cx="${hd[0].toFixed(1)}" cy="${hd[1].toFixed(1)}" r="7" fill="${c}"/><circle cx="${sh[0].toFixed(1)}" cy="${sh[1].toFixed(1)}" r="5.5" fill="#fff" stroke="${c}" stroke-width="2.5"/>`
+    +(()=>{const R=30,a0=-Math.PI/2,a1=a0+lean/D,p0=[hp[0],hp[1]-R],p1=[hp[0]+R*Math.cos(a1),hp[1]+R*Math.sin(a1)];
+      return`<path d="M${hp[0].toFixed(1)},${hp[1].toFixed(1)} v-${R+8}" stroke="var(--mut)" stroke-width="1.3"/><path d="M${p0[0].toFixed(1)},${p0[1].toFixed(1)} A${R},${R} 0 0 1 ${p1[0].toFixed(1)},${p1[1].toFixed(1)}" fill="none" stroke="${c}" stroke-width="2"/>
+      <text x="${(hp[0]-8).toFixed(1)}" y="${(hp[1]-R+2).toFixed(1)}" text-anchor="end" font-size="15" font-weight="700" fill="${c}">${Math.round(lean)}°</text>`})()
+    +`<text x="${(an[0]-10).toFixed(1)}" y="${gy+22}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">${lab}</text>`}
+function buildNote(e,r){if(!e||e.viewMode||!r||!Number.isFinite(r.femur))return'';const S1=e.criteria.some(c=>/ctx\.allow\b/.test(String(c.score))),L1=e.criteria.some(c=>/ctx\.allowL/.test(String(c.score)));if(!S1&&!L1)return'';
+  const lim=S1?squatAllow(r):lungeAllow(r),limT=S1?squatAllow(TYPICAL):lungeAllow(TYPICAL),f=r.femur>TYPICAL.femur*1.08?'longer':r.femur<TYPICAL.femur*.92?'shorter':'average';
+  return f==='average'?`Build: average thigh-to-torso ratio, so the lean limit is ${lim}°.`:`Build: ${f} thighs for the torso, so the lean limit is ${lim}° (average build ${limT}°). ${f==='longer'?'More forward lean is normal for them.':'They should stay more upright than most.'}`}
+const needLean=r=>Math.max(0,Math.asin(clamp(r.femur-r.tibia*.5,-1,1))*D);
+function renderBuild(e,R,r,measured){
+  const w=$('#buildWrap');w.hidden=true;if(!e||e.viewMode||!R||!R.length||!r||!Number.isFinite(r.femur))return;
+  const src=c=>String(c.score),iS=e.criteria.findIndex(c=>/ctx\.allow\b/.test(src(c))),iL=e.criteria.findIndex(c=>/ctx\.allowL/.test(src(c)));
+  const i=iS>=0?iS:iL;if(i<0)return;
+  const tag=(v,t,lo,hi)=>v>t*hi?'long':v<t*lo?'short':'average';
+  const fl=tag(r.femur,TYPICAL.femur,.92,1.08),tl=tag(r.tibia,TYPICAL.tibia,.92,1.08),who=client()?client().name:'this athlete',Who=client()?client().name:'This athlete';
+  const M=R.map(x=>x.parts[i]).filter(p=>p&&p.sc!=null);if(!M.length)return;
+  const avg=M.reduce((a,p)=>a+p.sc,0)/M.length,worst=M.reduce((a,p)=>p.sc<a.sc?p:a,M[0]),cr=e.criteria[i];
+  const lim=iS>=0?squatAllow(r):lungeAllow(r),limT=iS>=0?squatAllow(TYPICAL):lungeAllow(TYPICAL),diff=lim-limT;
+  const bar=(name,v,t,l)=>{const pct=clamp((v/t-.7)/.6,0,1)*100;return`<div style="display:grid;grid-template-columns:64px 1fr 104px;gap:10px;align-items:center;margin:6px 0">
+    <span class="small"><b>${name}</b></span><span style="position:relative;height:10px;border-radius:5px;background:var(--line)"><span style="position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;background:var(--mut)"></span><span style="position:absolute;left:calc(${pct.toFixed(0)}% - 7px);top:-2px;width:14px;height:14px;border-radius:50%;background:var(--red)"></span></span>
+    <span class="small mut">${l==='average'?'average':l} (${v.toFixed(2)})</span></div>`};
+  let html=`<div class="panel"><p style="margin:0 0 8px">Everyone’s limbs are different, so the same movement can look very different and still be right. ${measured?`These were measured from ${esc(who)} during this set`:`${esc(who)} wasn’t measured this time (stand still at the start next time), so average proportions were used`}. Each is compared with the torso; the line in the middle is average.</p>
+    ${bar('Thighs',r.femur,TYPICAL.femur,fl)}${bar('Shins',r.tibia,TYPICAL.tibia,tl)}${bar('Arms',r.arm,TYPICAL.arm,tag(r.arm,TYPICAL.arm,.93,1.07))}</div>`;
+  if(iS>=0){const nU=needLean(r),nT=needLean(TYPICAL);
+    html+=`<div class="panel"><h3>How much lean ${client()?esc(client().name)+'’s':'their'} build needs</h3>
+      <svg viewBox="0 0 360 228" style="width:100%;max-width:480px;display:block;margin:10px auto 4px;font-family:Inter,sans-serif">${squatFig(TYPICAL,nT,115,'Average build',false)}${squatFig(r,nU,290,client()?esc(client().name):'This athlete',true)}</svg>
+      <p class="small mut" style="margin:0 0 10px;text-align:center">Same depth, bar kept over mid-foot (dashed line). Longer thighs push the hips further back, so the chest has to come further forward to stay balanced. Shorter thighs allow a more upright squat.</p>
+      <p style="margin:0">${fl==='long'?`With longer thighs${tl==='short'?' and shorter shins':''}, ${esc(who)} needs about <b>${Math.round(nU)}°</b> of forward lean just to keep the bar balanced, against about ${Math.round(nT)}° for an average build. A lean that would look like a fault on someone else is correct for them.`
+        :fl==='short'?`With shorter thighs, ${esc(who)} can stay more upright (about <b>${Math.round(nU)}°</b> against ${Math.round(nT)}° for an average build), so extra lean is more likely to be a technique fault than their build.`
+        :`${esc(Who)}’s thigh-to-torso ratio is close to average, so they need about <b>${Math.round(nU)}°</b> of lean to keep the bar balanced.`}
+      The score allows up to <b>${lim}°</b> before taking points off${Math.abs(diff)>=3?` (${diff>0?`${diff}° more`:`${-diff}° less`} than someone with average proportions)`:''}.</p></div>`}
+  else html+=`<div class="panel"><p style="margin:0">${fl==='long'?`Longer thighs mean ${esc(who)} naturally leans a little further forward in a lunge or split squat`:fl==='short'?`Shorter thighs let ${esc(who)} stay very upright in a lunge or split squat`:`${esc(who)}’s thigh length is close to average`}, so the torso limit for this lift is <b>${lim}°</b>${Math.abs(diff)>=3?` (${diff>0?`${diff}° more`:`${-diff}° less`} than average)`:''}.</p></div>`;
+  const ok=avg>=.85;
+  html+=`<div class="panel" style="border-color:${ok?'var(--ok)':'var(--amb)'}"><h3>This set</h3><p style="margin:6px 0 0">${esc(worst.val)}. `
+    +(ok?`That’s within ${client()?esc(client().name)+'’s':'their'} allowance, so the forward lean is down to their build, not a fault${diff>=3?`. On an average build the same lean could have been marked down`:''}.`
+       :`That’s more lean than their build needs, so the extra comes from technique, not proportions. Cue: “${esc(worst.cue)}”. ${esc(cr.fix||'')}`)+`</p></div>`;
+  $('#build').innerHTML=html;w.hidden=false}
 function renderProps(){
   const r0g=getRatios(),r=r0g&&Number.isFinite(r0g.femur)?r0g:null,el=$('#prop'),cn=client()?client().name:'';
   if(!r){el.innerHTML=(cn?`<h3>${esc(cn)}’s proportions</h3>`:'<h3>Your proportions</h3>')+'<p class="mut" style="margin:6px 0 0">Measured automatically the first time you film a lift. Long thighs, a short torso or long arms change what good form looks like for you — the scoring adjusts once it knows.</p>';return}
@@ -823,7 +868,7 @@ function finish(){
   const c0=client();if(c0&&sessionRec){c0.history.unshift(sessionRec);if(c0.history.length>1000)c0.history.length=1000;saveDB()}
   renderProps();
   $('#vidWrap').hidden=true;
-  if(multi){const st={view:multi.steps[multi.i],ex,exKey,reps:reps.slice(),lastRep,yawLock,cal,timed,dur,passby,coach:coachData,blob:null};multi.done.push(st);
+  if(multi){const st={view:multi.steps[multi.i],ex,exKey,reps:reps.slice(),lastRep,yawLock,cal,timed,dur,passby,coach:coachData,blob:null,ratios:ratiosNow(),measured:!!(cal&&cal.n>=15)};multi.done.push(st);
     if(multi.i>=multi.steps.length-1){multiFinal();const m0=multi;(rec&&coachData&&S.cards!=='off'?playCards():Promise.resolve()).then(()=>stopRec(true)).then(b=>{st.blob=b;if(multi===m0&&multi.tab==='all')showMultiVideo()})}
     else{stopRec(true).then(b=>{st.blob=b});showNext()}
     return}
@@ -871,7 +916,8 @@ function showTab(t){multi.tab=t;$('#viewTabs').querySelectorAll('button').forEac
   ({ex,exKey,reps,lastRep,yawLock,cal,timed,dur,passby}=st);const keep=S.target;S.target=multi.reps;results();S.target=keep;
   $('#critsH').hidden=$('#chipsH').hidden=false;$('#saveAll').hidden=true;showVideo(st.blob);if(!st.blob&&st.coach)$('#vidNote').textContent=''}
 function renderCombined(){const d=multi.combined;screen('results');$('#critsH').hidden=false;$('#chipsH').hidden=true;$('#chips').innerHTML='';
-  ['#lrWrap','#effortWrap','#effWrap'].forEach(q=>$(q).hidden=true);
+  ['#lrWrap','#effortWrap','#effWrap','#buildWrap'].forEach(q=>$(q).hidden=true);
+  {const sd=multi.done.find(x=>x.view==='side'&&x.coach);if(sd)renderBuild(sd.ex,sd.reps,sd.ratios,sd.measured)}
   if(!d){$('#ringT').textContent='–';$('#resGrade').textContent='No full reps seen';$('#resSub').textContent='None of the views had reps the camera could score. Check the whole body is in shot and try again.';
     $('#overall').hidden=true;$('#fixes').innerHTML=$('#crits').innerHTML=$('#good').innerHTML='';coachData=null;summaryText='';return}
   $('#ringT').textContent=d.total;requestAnimationFrame(()=>$('#ringV').style.strokeDashoffset=326.7*(1-d.total/100));$('#ringV').style.stroke=col(d.total/100);
@@ -1172,6 +1218,7 @@ function results(){
   $('#overall').innerHTML=`<h3>Overall form</h3><p style="margin:6px 0 0">${lines.map(esc).join(' ')}</p><div class="stats"><div><b>${total}</b><span>average</span></div><div><b>${T[bi]}</b><span>best · rep ${bi+1}</span></div><div><b>${T[wi]}</b><span>worst · rep ${wi+1}</span></div></div>`;
   // effort / reps in reserve (gym lifts)
   renderEffort();
+  renderBuild(ex,reps,ratiosNow(),cal&&cal.n>=15);
   renderLR();
   // race efficiency (Hyrox stations)
   const effOn=ex.group==='hyrox'&&typeof ex.efficiency==='function';$('#effWrap').hidden=!effOn;let effTips=[];
@@ -1208,6 +1255,7 @@ function results(){
   coachData={ex:ex.name+(ex.viewMode?` (${ex.viewMode} view)`:''),client:cl?cl.name:'',date:new Date().toISOString(),total,grade:$('#resGrade').textContent,sub:$('#resSub').textContent.replace(/^[^·]*· /,cl?'':'$&'),
     lines,good:good.map(r=>({label:r.c.label,pts:Math.round(r.pts),w:r.c.w})),fixes,eff:effOn?effTips:[],lr:lrLines.slice(),T,
     rir:(rirOn()&&!testMode()&&lastRep&&lastRep.rir)?lastRep.rir.label:null};
+  {const bn=buildNote(ex,ratiosNow());if(bn){coachData.lines.push(bn);summaryText+=`\n\n${bn}`}}
   if(fixes.length)summaryText+=`\n\nHow to improve:\n`+fixes.map((f,i)=>`${i+1}. ${f.cue}. ${f.fix}${f.drill?` Drill: ${f.drill}`:''}`).join('\n');
 }
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summaryText);$('#copy').textContent='Copied'}catch{$('#copy').textContent='Copy failed'}setTimeout(()=>$('#copy').textContent='Copy summary',1500)};
