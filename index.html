@@ -526,7 +526,8 @@ function squatFig(r,lean,x0,lab,hot){ // bottom of a squat, thighs parallel, shi
     +`<text x="${(an[0]-10).toFixed(1)}" y="${gy+22}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">${lab}</text>`}
 function buildNote(e,r){if(!e||e.viewMode||!r||!Number.isFinite(r.femur))return'';const S1=e.criteria.some(c=>/ctx\.allow\b/.test(String(c.score))),L1=e.criteria.some(c=>/ctx\.allowL/.test(String(c.score)));if(!S1&&!L1)return'';
   const lim=S1?squatAllow(r):lungeAllow(r),limT=S1?squatAllow(TYPICAL):lungeAllow(TYPICAL),f=r.femur>TYPICAL.femur*1.08?'longer':r.femur<TYPICAL.femur*.92?'shorter':'average';
-  return f==='average'?`Build: average thigh-to-torso ratio, so the lean limit is ${lim}°.`:`Build: ${f} thighs for the torso, so the lean limit is ${lim}° (average build ${limT}°). ${f==='longer'?'More forward lean is normal for them.':'They should stay more upright than most.'}`}
+  return f==='average'?`Your body proportions: your thigh-to-torso ratio is about average, so your forward lean limit is ${lim}°.`
+    :`Your body proportions: you have ${f} thighs for your torso, so your forward lean limit is ${lim}° (${limT}° for an average build). ${f==='longer'?'Leaning further forward than most people is normal for you and still good form.':'You can stay more upright than most people, so extra lean is more likely to be technique.'}`}
 const needLean=r=>Math.max(0,Math.asin(clamp(r.femur-r.tibia*.5,-1,1))*D);
 function renderBuild(e,R,r,measured){
   const w=$('#buildWrap');w.hidden=true;if(!e||e.viewMode||!R||!R.length||!r||!Number.isFinite(r.femur))return;
