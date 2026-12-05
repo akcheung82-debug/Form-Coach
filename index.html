@@ -230,7 +230,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
       <div class="row" style="margin-top:10px"><button class="btn red" id="saveVid">Save video</button><button class="btn ghost" id="saveAll" hidden>Save all videos</button><button class="btn ghost" id="cardBtn2">Save coaching card</button><span class="small mut" id="vidNote"></span></div>
     </section>
     <div class="panel" id="overall"></div>
-    <section id="buildWrap" hidden><h2 style="margin-top:28px">Their build and this lift</h2><div id="build"></div></section>
+    <section id="buildWrap" hidden><h2 style="margin-top:28px">Your body proportions</h2><div id="build"></div></section>
     <section id="lrWrap" hidden><h2 style="margin-top:28px">Left vs right</h2><div id="lr"></div></section>
     <section id="effortWrap" hidden><h2 style="margin-top:28px" id="effortH">Effort and reps in reserve</h2><div id="effort"></div></section>
     <section id="effWrap" hidden><h2 style="margin-top:28px">Race efficiency</h2><div id="eff"></div></section>
@@ -541,21 +541,21 @@ function renderBuild(e,R,r,measured){
   const bar=(name,v,t,l)=>{const pct=clamp((v/t-.7)/.6,0,1)*100;return`<div style="display:grid;grid-template-columns:64px 1fr 104px;gap:10px;align-items:center;margin:6px 0">
     <span class="small"><b>${name}</b></span><span style="position:relative;height:10px;border-radius:5px;background:var(--line)"><span style="position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;background:var(--mut)"></span><span style="position:absolute;left:calc(${pct.toFixed(0)}% - 7px);top:-2px;width:14px;height:14px;border-radius:50%;background:var(--red)"></span></span>
     <span class="small mut">${l==='average'?'average':l} (${v.toFixed(2)})</span></div>`};
-  let html=`<div class="panel"><p style="margin:0 0 8px">Everyone’s limbs are different, so the same movement can look very different and still be right. ${measured?`These were measured from ${esc(who)} during this set`:`${esc(who)} wasn’t measured this time (stand still at the start next time), so average proportions were used`}. Each is compared with the torso; the line in the middle is average.</p>
+  let html=`<div class="panel"><p style="margin:0 0 8px">Everyone’s limbs are different, so the same movement can look very different and still be right. ${measured?'These were measured from you during this set':'You weren’t measured this time (stand still at the start next time), so average proportions were used'}. Each is compared with your torso; the line in the middle is average.</p>
     ${bar('Thighs',r.femur,TYPICAL.femur,fl)}${bar('Shins',r.tibia,TYPICAL.tibia,tl)}${bar('Arms',r.arm,TYPICAL.arm,tag(r.arm,TYPICAL.arm,.93,1.07))}</div>`;
   if(iS>=0){const nU=needLean(r),nT=needLean(TYPICAL);
-    html+=`<div class="panel"><h3>How much lean ${client()?esc(client().name)+'’s':'their'} build needs</h3>
-      <svg viewBox="0 0 360 228" style="width:100%;max-width:480px;display:block;margin:10px auto 4px;font-family:Inter,sans-serif">${squatFig(TYPICAL,nT,115,'Average build',false)}${squatFig(r,nU,290,client()?esc(client().name):'This athlete',true)}</svg>
+    html+=`<div class="panel"><h3>How much lean your build needs</h3>
+      <svg viewBox="0 0 360 228" style="width:100%;max-width:480px;display:block;margin:10px auto 4px;font-family:Inter,sans-serif">${squatFig(TYPICAL,nT,115,'Average build',false)}${squatFig(r,nU,290,'You',true)}</svg>
       <p class="small mut" style="margin:0 0 10px;text-align:center">Same depth, bar kept over mid-foot (dashed line). Longer thighs push the hips further back, so the chest has to come further forward to stay balanced. Shorter thighs allow a more upright squat.</p>
-      <p style="margin:0">${fl==='long'?`With longer thighs${tl==='short'?' and shorter shins':''}, ${esc(who)} needs about <b>${Math.round(nU)}°</b> of forward lean just to keep the bar balanced, against about ${Math.round(nT)}° for an average build. A lean that would look like a fault on someone else is correct for them.`
-        :fl==='short'?`With shorter thighs, ${esc(who)} can stay more upright (about <b>${Math.round(nU)}°</b> against ${Math.round(nT)}° for an average build), so extra lean is more likely to be a technique fault than their build.`
-        :`${esc(Who)}’s thigh-to-torso ratio is close to average, so they need about <b>${Math.round(nU)}°</b> of lean to keep the bar balanced.`}
-      The score allows up to <b>${lim}°</b> before taking points off${Math.abs(diff)>=3?` (${diff>0?`${diff}° more`:`${-diff}° less`} than someone with average proportions)`:''}.</p></div>`}
-  else html+=`<div class="panel"><p style="margin:0">${fl==='long'?`Longer thighs mean ${esc(who)} naturally leans a little further forward in a lunge or split squat`:fl==='short'?`Shorter thighs let ${esc(who)} stay very upright in a lunge or split squat`:`${esc(who)}’s thigh length is close to average`}, so the torso limit for this lift is <b>${lim}°</b>${Math.abs(diff)>=3?` (${diff>0?`${diff}° more`:`${-diff}° less`} than average)`:''}.</p></div>`;
+      <p style="margin:0">${fl==='long'?`With longer thighs${tl==='short'?' and shorter shins':''}, you need about <b>${Math.round(nU)}°</b> of forward lean just to keep the bar balanced, against about ${Math.round(nT)}° for an average build. A lean that would look like a fault on someone else is correct for you.`
+        :fl==='short'?`With shorter thighs, you can stay more upright (about <b>${Math.round(nU)}°</b> against ${Math.round(nT)}° for an average build), so extra lean is more likely to be a technique fault than your build.`
+        :`Your thigh-to-torso ratio is close to average, so you need about <b>${Math.round(nU)}°</b> of lean to keep the bar balanced.`}
+      Your score allows up to <b>${lim}°</b> before taking points off${Math.abs(diff)>=3?` (${diff>0?`${diff}° more`:`${-diff}° less`} than someone with average proportions)`:''}.</p></div>`}
+  else html+=`<div class="panel"><p style="margin:0">${fl==='long'?'Your longer thighs mean you naturally lean a little further forward in a lunge or split squat':fl==='short'?'Your shorter thighs let you stay very upright in a lunge or split squat':'Your thigh length is close to average'}, so your torso limit for this lift is <b>${lim}°</b>${Math.abs(diff)>=3?` (${diff>0?`${diff}° more`:`${-diff}° less`} than average)`:''}.</p></div>`;
   const ok=avg>=.85;
   html+=`<div class="panel" style="border-color:${ok?'var(--ok)':'var(--amb)'}"><h3>This set</h3><p style="margin:6px 0 0">${esc(worst.val)}. `
-    +(ok?`That’s within ${client()?esc(client().name)+'’s':'their'} allowance, so the forward lean is down to their build, not a fault${diff>=3?`. On an average build the same lean could have been marked down`:''}.`
-       :`That’s more lean than their build needs, so the extra comes from technique, not proportions. Cue: “${esc(worst.cue)}”. ${esc(cr.fix||'')}`)+`</p></div>`;
+    +(ok?`That’s within your allowance, so the forward lean is down to your build, not a fault${diff>=3?`. On an average build the same lean could have been marked down`:''}.`
+       :`That’s more lean than your build needs, so the extra comes from technique, not your proportions. Cue: “${esc(worst.cue)}”. ${esc(cr.fix||'')}`)+`</p></div>`;
   $('#build').innerHTML=html;w.hidden=false}
 function renderProps(){
   const r0g=getRatios(),r=r0g&&Number.isFinite(r0g.femur)?r0g:null,el=$('#prop'),cn=client()?client().name:'';
