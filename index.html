@@ -140,7 +140,8 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
       <div><span class="lbl">Source</span><div class="seg" id="srcSeg"><button data-v="live">Live camera</button><button data-v="file">Upload a video</button></div></div>
       <div><span class="lbl">Camera</span><div class="seg" id="camSeg"><button data-v="user">Front</button><button data-v="environment">Back</button></div></div>
       <div><span class="lbl">Tracking</span><div class="seg" id="accSeg"><button data-v="fast">Fast</button><button data-v="accurate">Accurate</button></div></div>
-      <div><span class="lbl">Camera view</span><div class="seg" id="viewSeg"><button data-v="side">Side</button><button data-v="front">Front</button><button data-v="back">Back</button></div></div>
+      <div><span class="lbl">Camera view</span><div class="seg" id="viewSeg"><button data-v="side">Side</button><button data-v="front">Front</button><button data-v="back">Back</button><button data-v="all">All 3</button></div></div>
+      <div id="multiWrap" hidden><span class="lbl">Reps per view (side, back, front)</span><div class="seg" id="mrSeg"><button data-v="3">3</button><button data-v="5">5</button></div></div>
       <div><span class="lbl">Save video of the set</span><div class="seg" id="recSeg"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
       <div><span class="lbl">Coaching notes at the end of the video</span><div class="seg" id="cardsSeg"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
       <div><span class="lbl">Spoken cues</span><div class="seg" id="voiceSeg"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
@@ -202,8 +203,19 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
   </div></section>
 </main>
 
+<main id="next" hidden>
+  <section class="band"><div class="wrap">
+    <p class="mut small" id="nxStep"></p>
+    <h1 id="nxDone" style="margin-top:6px"></h1>
+    <p class="mut" id="nxScore" style="margin:6px 0 0"></p>
+    <div class="panel" style="margin-top:18px"><h3 id="nxH"></h3><p id="nxHow" style="margin:6px 0 0"></p></div>
+    <div class="row" style="margin-top:18px"><button class="btn red" id="nxGo">Film next view</button><button class="btn ghost" id="nxSkip">Skip this view</button><button class="btn ghost" id="nxEnd">Finish and see results</button></div>
+  </div></section>
+</main>
+
 <main id="results" hidden>
   <section class="band"><div class="wrap">
+    <div class="seg" id="viewTabs" hidden style="margin-bottom:16px"></div>
     <div class="score">
       <svg class="ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="12"/><circle class="v" id="ringV" cx="60" cy="60" r="52" fill="none" stroke="var(--red)" stroke-width="12" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7" transform="rotate(-90 60 60)"/><text id="ringT" x="60" y="70" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="40" fill="currentColor">0</text></svg>
       <div><h1 id="resGrade" style="font-size:clamp(34px,7vw,48px)">Solid</h1><p class="mut" id="resSub" style="margin:6px 0 0"></p></div>
@@ -215,7 +227,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
     <section id="vidWrap" hidden>
       <h2 style="margin-top:24px">Your set on video</h2>
       <video id="playback" controls playsinline preload="metadata"></video>
-      <div class="row" style="margin-top:10px"><button class="btn red" id="saveVid">Save video</button><button class="btn ghost" id="cardBtn2">Save coaching card</button><span class="small mut" id="vidNote"></span></div>
+      <div class="row" style="margin-top:10px"><button class="btn red" id="saveVid">Save video</button><button class="btn ghost" id="saveAll" hidden>Save all videos</button><button class="btn ghost" id="cardBtn2">Save coaching card</button><span class="small mut" id="vidNote"></span></div>
     </section>
     <div class="panel" id="overall"></div>
     <section id="lrWrap" hidden><h2 style="margin-top:28px">Left vs right</h2><div id="lr"></div></section>
@@ -225,9 +237,9 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
     <ul class="good" id="good"></ul>
     <h2 style="margin-top:28px">Needs improving</h2>
     <div id="fixes"></div>
-    <h2 style="margin-top:28px">Score breakdown</h2>
+    <h2 style="margin-top:28px" id="critsH">Score breakdown</h2>
     <div id="crits"></div>
-    <h2 style="margin-top:28px">Every rep</h2>
+    <h2 style="margin-top:28px" id="chipsH">Every rep</h2>
     <div class="chips" id="chips"></div>
     <div class="row" style="margin-top:24px">
       <button class="btn red" id="again">Go again</button>
@@ -398,7 +410,7 @@ const $=s=>document.querySelector(s);
 const col=v=>v>=.85?'var(--ok)':v>=.6?'var(--amb)':'var(--red)';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('fc.'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('fc.'+k,JSON.stringify(v))}catch{}}};
-const S=Object.assign({src:'live',cam:'user',acc:'accurate',voice:'on',target:'5',tab:'gym',dur:'30',rec:'on',cards:'on',film:'pass',view:'side'},store.get('settings',{}));
+const S=Object.assign({src:'live',cam:'user',acc:'accurate',voice:'on',target:'5',tab:'gym',dur:'30',rec:'on',cards:'on',multiReps:'3',film:'pass',view:'side'},store.get('settings',{}));
 const VER='0.10.14',BASE=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}`;
 const MODELS={fast:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
   accurate:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'};
@@ -411,7 +423,7 @@ let faceLock=0,yawSide=null,yawLock=null,yawNote='',passby=false,passStart=0,las
 
 function segInit(id,key){const el=$(id);const paint=()=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[key]));
   el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.v;store.set('settings',S);paint()});paint()}
-segInit('#srcSeg','src');segInit('#camSeg','cam');segInit('#accSeg','acc');segInit('#voiceSeg','voice');segInit('#repSeg','target');segInit('#durSeg','dur');segInit('#recSeg','rec');segInit('#cardsSeg','cards');segInit('#filmSeg','film');segInit('#viewSeg','view');$('#viewSeg').addEventListener('click',()=>setTimeout(renderGrid));
+segInit('#srcSeg','src');segInit('#camSeg','cam');segInit('#accSeg','acc');segInit('#voiceSeg','voice');segInit('#repSeg','target');segInit('#durSeg','dur');segInit('#recSeg','rec');segInit('#cardsSeg','cards');segInit('#mrSeg','multiReps');$('#mrSeg').addEventListener('click',()=>setTimeout(renderGrid));segInit('#filmSeg','film');segInit('#viewSeg','view');$('#viewSeg').addEventListener('click',()=>setTimeout(renderGrid));
 
 const NOTES={gym:'Strength and conditioning lifts. Film side-on.',hyrox:'In race order. Timed sets: every stride, pull, stroke or rep in the time is scored. Sled push, burpee broad jumps, farmers carry and sandbag lunges use the filming option: pass-by scores the athlete as they move through the shot.'};
 const PARTS=['Legs','Glutes & hamstrings','Chest','Back','Shoulders','Arms','Core','Conditioning','Other'];
@@ -419,13 +431,16 @@ function renderGrid(){
   document.querySelectorAll('#tabSeg button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===S.tab));
   $('#tabNote').textContent=NOTES[S.tab];$('#repWrap').hidden=S.tab==='hyrox';$('#durWrap').hidden=S.tab!=='hyrox';$('#filmWrap').hidden=S.tab!=='hyrox';
   const list=Object.entries(EX).filter(([k,e])=>(e.group||'gym')===S.tab).sort((a,b)=>(a[1].order??99)-(b[1].order??99));
-  const card=([k,e])=>{const off=S.view!=='side'&&!e.front;return`<button class="ex${off?' dim':''}" data-k="${k}">${figSvg(k)}<b>${e.name}</b>${e.anatomy&&e.anatomy.m?`<em class="mus">${e.anatomy.m}</em>`:''}<span>${off?'Side view only':e.frontOnly?`Front or back view: ${e.front.view}`:S.view!=='side'?`${S.view==='front'?'Front':'Back'} view: ${e.front.view}`:e.view}</span></button>`};
+  $('#multiWrap').hidden=S.view!=='all';
+  const all=S.view==='all',mr=S.multiReps||'3';
+  const card=([k,e])=>{const off=S.view!=='side'&&!all&&!e.front;
+    if(all)return`<button class="ex" data-k="${k}">${figSvg(k)}<b>${e.name}</b>${e.anatomy&&e.anatomy.m?`<em class="mus">${e.anatomy.m}</em>`:''}<span>${e.frontOnly?`Front view: ${e.front.view}`:e.front?`<b style="color:var(--red)">3 views:</b> side, back, then front · ${mr} reps each`:`Side view only: ${e.view}`}</span></button>`;return`<button class="ex${off?' dim':''}" data-k="${k}">${figSvg(k)}<b>${e.name}</b>${e.anatomy&&e.anatomy.m?`<em class="mus">${e.anatomy.m}</em>`:''}<span>${off?'Side view only':e.frontOnly?`Front or back view: ${e.front.view}`:S.view!=='side'?`${S.view==='front'?'Front':'Back'} view: ${e.front.view}`:e.view}</span></button>`};
   if(S.tab==='hyrox'){$('#grid').innerHTML=`<div class="grid">${list.map(card).join('')}</div>`;return}
   // gym lifts grouped by body part, in expandable sections that remember being open
   const open=new Set(S.openParts||['Legs']);
   $('#grid').innerHTML=PARTS.map(p=>{const items=list.filter(([k,e])=>(e.part||'Other')===p);if(!items.length)return'';
     const fv=S.view!=='side'?items.filter(([k,e])=>e.front).length:null;
-    return`<details class="grp" data-part="${p}"${open.has(p)?' open':''}><summary><b>${p}</b><span class="n">${items.length} lift${items.length>1?'s':''}${fv!=null?` · ${fv} with ${S.view} view`:''}</span></summary><div class="grid">${items.map(card).join('')}</div></details>`}).join('');
+    return`<details class="grp" data-part="${p}"${open.has(p)?' open':''}><summary><b>${p}</b><span class="n">${items.length} lift${items.length>1?'s':''}${fv!=null?` · ${fv} with ${S.view==='all'?'all 3 views':S.view+' view'}`:''}</span></summary><div class="grid">${items.map(card).join('')}</div></details>`}).join('');
   $('#grid').querySelectorAll('details').forEach(d=>d.addEventListener('toggle',()=>{const o=new Set(S.openParts||['Legs']);d.open?o.add(d.dataset.part):o.delete(d.dataset.part);S.openParts=[...o];store.set('settings',S)}));
 }
 $('#tabSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.tab=b.dataset.v;store.set('settings',S);renderGrid()});
@@ -433,7 +448,7 @@ renderGrid();
 $('#grid').addEventListener('click',e=>{const b=e.target.closest('.ex');if(!b)return;pick(b.dataset.k)});
 
 function showErr(t){const el=$('#err');el.textContent=t;el.hidden=!t}
-function screen(id){for(const s of['home','live','results','client'])$('#'+s).hidden=s!==id;window.scrollTo(0,0)}
+function screen(id){for(const s of['home','live','results','client','next'])$('#'+s).hidden=s!==id;window.scrollTo(0,0)}
 function say(t){if(S.voice!=='on'||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.05;speechSynthesis.speak(u)}catch{}}
 function msg(t,cls=''){const m=$('#msg');m.textContent=t;m.className='msg '+cls}
 
@@ -564,7 +579,8 @@ function begin(self,t=performance.now()){
 $('#goBtn').onclick=()=>begin(false);
 $('#selfBtn').onclick=()=>begin(true);
 function pick(k){
-  unlockAudio();
+  unlockAudio();endMulti();
+  if(S.view==='all'&&S.src!=='file'&&EX[k].front&&!EX[k].frontOnly){multi={k,steps:['side','back','front'],i:0,done:[],reps:S.multiReps||'3',prevTarget:S.target,combined:null};S.target=multi.reps}
   exKey=k;ex=EX[k];showErr('');
   if(S.src==='file'){$('#file').value='';$('#file').click();return}
   start('live');
@@ -579,8 +595,9 @@ async function openCam(){
 }
 
 function sessionEx(base){
-  if(base.frontOnly)return{...base,...base.front,view:base.front.view,viewMode:S.view==='back'?'back':'front',front:undefined};
-  if(S.view!=='side'&&base.front)return{...base,...base.front,view:base.front.view,viewMode:S.view,front:undefined};
+  const v=multi?multi.steps[multi.i]:S.view==='all'?'side':S.view;
+  if(base.frontOnly)return{...base,...base.front,view:base.front.view,viewMode:v==='back'?'back':'front',front:undefined};
+  if(v!=='side'&&base.front)return{...base,...base.front,view:base.front.view,viewMode:v,front:undefined};
   if(!(base.travel&&S.film==='follow'))return base;
   const cs=base.criteria.filter(c=>!c.still),sum=cs.reduce((a,c)=>a+c.w,0);let left=100;
   return{...base,criteria:cs.map((c,i)=>{const w=i===cs.length-1?left:Math.round(c.w*100/sum);left-=w;return{...c,w}})}}
@@ -590,7 +607,7 @@ async function start(m,file){
   mode=m;reps=[];lastRep=null;cal=new Cal();det=new Reps(ex);smooth=null;
   resetStick();phase=m==='live'?'setup':'cal';selfMode=false;liveAt=0;setupBar(m==='live');shown=0;goAt=0;flash=null;faceLock=0;yawLock=null;yawSide=null;yawNote='';lastP=null;$('#count').hidden=true;if(rec)stopRec(false);
   timed=(ex.group==='hyrox')&&!passby;dur=+S.dur;endAt=null;warned=false;$('#hudTime').hidden=!timed;$('#hudTime').textContent=fmtT(dur);
-  $('#hudEx').textContent=ex.name+(ex.viewMode?` · ${ex.viewMode}`:'');$('#hudAng').textContent=client()?client().name:'Guest';$('#hudReps').textContent=(timed||passby||S.target==='test')?'0':`0/${S.target}`;$('#hudUnit').textContent=ex.unit||'reps';$('#hudScore').textContent='–';$('#flip').hidden=m!=='live';
+  $('#hudEx').textContent=ex.name+(ex.viewMode?` · ${ex.viewMode}`:'')+(multi?` (${multi.i+1}/${multi.steps.length})`:'');$('#hudAng').textContent=client()?client().name:'Guest';$('#hudReps').textContent=(timed||passby||S.target==='test')?'0':`0/${S.target}`;$('#hudUnit').textContent=ex.unit||'reps';$('#hudScore').textContent='–';$('#flip').hidden=m!=='live';
   screen('live');say('');
   try{
     if(m==='live'){
@@ -604,7 +621,8 @@ async function start(m,file){
     await loadModel();
     if(m==='file'){video.currentTime=0;video.playbackRate=.5;await video.play()}
     try{wake=await navigator.wakeLock?.request('screen')}catch{}
-    if(m==='live')msg(passby?`${ex.view}. Line up the shot, then tap Start. The athlete starts out of shot and goes on GO.`:`Get set up: ${ex.view.toLowerCase()}, whole body in shot. Tap Start when ready, or the 10 s timer if you’re filming yourself.`);
+    if(m==='live'&&multi)msg(`View ${multi.i+1} of ${multi.steps.length}: ${VNAME[multi.steps[multi.i]].toLowerCase()} view, ${multi.reps} reps. ${viewHow(multi.steps[multi.i],EX[multi.k])}. Tap Start, or the 10 s timer.`);
+    else if(m==='live')msg(passby?`${ex.view}. Line up the shot, then tap Start. The athlete starts out of shot and goes on GO.`:`Get set up: ${ex.view.toLowerCase()}, whole body in shot. Tap Start when ready, or the 10 s timer if you’re filming yourself.`);
     else if(passby){msg(`${ex.view}. Athlete starts out of shot and goes on GO.`);phase='live';goAt=0;startRec()}
     else msg(`${ex.view}. Hold your start position…`);
     run=true;loop();
@@ -774,6 +792,7 @@ function idleCheck(t){
   if(phase!=='live'||timed||passby||mode!=='live'||testMode()||!liveAt)return false;
   const since=lastRep?t-lastRep.at:t-liveAt,limit=lastRep?10000:20000;
   if(since<limit)return false;
+  if(!reps.length&&multi){msg('No reps seen for 20 s, moving on.','bad');finish();return true}
   if(!reps.length){msg('No reps seen for 20 s, so the set was stopped.','bad');say('Set stopped');stop();screen('home');showErr('No reps were counted in 20 seconds after GO, so the set was stopped. Check the whole body is in shot and try again.');return true}
   msg(`No rep for 10 s, so the set ended early at ${reps.length}. Opening your results…`,'good');say('Set ended');finish();return true}
 function testCheck(t){
@@ -804,8 +823,76 @@ function finish(){
   const c0=client();if(c0&&sessionRec){c0.history.unshift(sessionRec);if(c0.history.length>1000)c0.history.length=1000;saveDB()}
   renderProps();
   $('#vidWrap').hidden=true;
+  if(multi){const st={view:multi.steps[multi.i],ex,exKey,reps:reps.slice(),lastRep,yawLock,cal,timed,dur,passby,coach:coachData,blob:null};multi.done.push(st);
+    if(multi.i>=multi.steps.length-1){multiFinal();const m0=multi;(rec&&coachData&&S.cards!=='off'?playCards():Promise.resolve()).then(()=>stopRec(true)).then(b=>{st.blob=b;if(multi===m0&&multi.tab==='all')showMultiVideo()})}
+    else{stopRec(true).then(b=>{st.blob=b});showNext()}
+    return}
   (rec&&coachData&&S.cards!=='off'?playCards():Promise.resolve()).then(()=>stopRec(true)).then(showVideo);
 }
+// ── three-view check: side, back, then front, combined into one set of coaching notes ──
+let multi=null;
+const VNAME={side:'Side',back:'Back',front:'Front'};
+const viewHow=(v,e)=>v==='side'?`Side-on: ${e.view}`:`${v==='back'?'Back to the phone':'Facing the phone'}, ${String(e.front.view).replace(/^square-on,?\s*/,'')}`;
+function endMulti(){if(multi){S.target=multi.prevTarget;multi=null}$('#viewTabs').hidden=true;$('#saveAll').hidden=true}
+function showNext(){const st=multi.done[multi.done.length-1],nv=multi.steps[multi.i+1],e=EX[multi.k];screen('next');
+  $('#nxStep').textContent=`${e.name} · view ${multi.i+1} of ${multi.steps.length} done`;
+  $('#nxDone').textContent=`${VNAME[st.view]} view: ${st.coach?st.coach.total+'/100':'no reps seen'}`;
+  $('#nxScore').textContent=st.coach&&st.coach.fixes[0]?`Main thing to fix from this angle: ${st.coach.fixes[0].cue}.`:st.coach?'Nothing significant to fix from this angle.':'';
+  $('#nxH').textContent=`Next: ${VNAME[nv].toLowerCase()} view (${multi.reps} reps)`;
+  $('#nxHow').textContent=`${viewHow(nv,e)}. Keep the phone where it is and have the athlete turn, or move the phone so they're square-on and the whole body is in shot.`;
+  $('#nxGo').textContent=`📷 Film ${nv} view`}
+$('#nxGo').onclick=()=>{if(!multi)return;unlockAudio();multi.i++;exKey=multi.k;start('live')};
+$('#nxSkip').onclick=()=>{if(!multi)return;multi.i++;multi.done.push({view:multi.steps[multi.i],skipped:true});if(multi.i>=multi.steps.length-1)multiFinal(true);else showNext()};
+$('#nxEnd').onclick=()=>{if(multi)multiFinal(true)};
+function multiCombined(){const D=multi.done.filter(s=>s.coach),e=EX[multi.k];if(!D.length)return null;
+  const total=Math.round(D.reduce((a,s)=>a+s.coach.total,0)/D.length),n=D.reduce((a,s)=>a+s.reps.length,0);
+  const fx={};D.forEach(s=>s.coach.fixes.forEach(f=>{const g=fx[f.cue];if(g){g.view+=' + '+s.view;g.pts=Math.max(g.pts,f.pts);g.both=true}else fx[f.cue]={...f,view:s.view}}));
+  const fixes=Object.values(fx).sort((a,b)=>(b.both?1:0)-(a.both?1:0)||b.pts-a.pts).slice(0,3); // a problem seen from two angles comes first
+  const good=[];D.forEach(s=>s.coach.good.forEach(g=>good.push({...g,label:`${g.label} (${s.view})`})));good.sort((a,b)=>b.pts/b.w-a.pts/a.w);
+  const lm={};D.forEach(s=>s.coach.lr.forEach(l=>{(lm[l]=lm[l]||[]).push(s.view)}));
+  const lr=Object.entries(lm).map(([l,v])=>v.length>1?`${l} (seen from ${v.join(' and ')})`:`${VNAME[v[0]]} view: ${l}`);
+  const sc=D.map(s=>`${VNAME[s.view]} ${s.coach.total}`).join(' · '),weak=D.reduce((a,b)=>b.coach.total<a.coach.total?b:a);
+  const lines=[total>=90?'Excellent form from every angle.':total>=75?'Solid form from every angle, with a few things to tidy up.':total>=60?'Form needs work. Fix the points below before adding weight.':'Form breaks down a lot. Lower the load and rebuild the movement pattern first.'];
+  if(D.length>1)lines.push(`Scores by view: ${sc}. The ${weak.view} view scored lowest, so ${weak.view==='side'?'depth, back angle, bar path and tempo':'left–right balance and knee and hip control'} need the most attention.`);
+  if(lr.length)lines.push(`${lr.length} left–right imbalance${lr.length>1?'s were':' was'} found from the ${D.filter(s=>s.view!=='side').map(s=>s.view).join(' and ')} view.`);
+  else if(D.some(s=>s.view!=='side'))lines.push('No clear left–right imbalance from the front or back.');
+  if(fixes.length)lines.push(`The biggest gain is “${fixes[0].cue}” (${fixes[0].view} view).`);
+  const missing=multi.steps.filter(v=>!D.some(s=>s.view===v));if(missing.length)lines.push(`Not scored: ${missing.join(' and ')} view.`);
+  return{ex:`${e.name} · 3 views`,client:client()?client().name:'',date:new Date().toISOString(),total,grade:total>=90?'Excellent':total>=75?'Solid':total>=60?'Needs work':'Fix the basics first',
+    sub:`${sc} · ${n} reps`,lines,good:good.slice(0,6),fixes,eff:[],lr,T:D.map(s=>s.coach.total),rir:null,views:D.map(s=>({view:s.view,total:s.coach.total,n:s.reps.length}))}}
+function multiFinal(){multi.combined=multiCombined();S.target=multi.prevTarget;
+  const D=multi.done.filter(s=>!s.skipped);
+  $('#viewTabs').innerHTML=`<button data-t="all">All views</button>`+D.map((s,i)=>`<button data-t="${i}">${VNAME[s.view]}${s.coach?' '+s.coach.total:''}</button>`).join('');
+  $('#viewTabs').hidden=false;showTab('all')}
+$('#viewTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&multi)showTab(b.dataset.t)});
+function showTab(t){multi.tab=t;$('#viewTabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));
+  if(t==='all'){renderCombined();showMultiVideo();return}
+  const st=multi.done.filter(s=>!s.skipped)[+t];if(!st)return;
+  ({ex,exKey,reps,lastRep,yawLock,cal,timed,dur,passby}=st);const keep=S.target;S.target=multi.reps;results();S.target=keep;
+  $('#critsH').hidden=$('#chipsH').hidden=false;$('#saveAll').hidden=true;showVideo(st.blob);if(!st.blob&&st.coach)$('#vidNote').textContent=''}
+function renderCombined(){const d=multi.combined;screen('results');$('#critsH').hidden=false;$('#chipsH').hidden=true;$('#chips').innerHTML='';
+  ['#lrWrap','#effortWrap','#effWrap'].forEach(q=>$(q).hidden=true);
+  if(!d){$('#ringT').textContent='–';$('#resGrade').textContent='No full reps seen';$('#resSub').textContent='None of the views had reps the camera could score. Check the whole body is in shot and try again.';
+    $('#overall').hidden=true;$('#fixes').innerHTML=$('#crits').innerHTML=$('#good').innerHTML='';coachData=null;summaryText='';return}
+  $('#ringT').textContent=d.total;requestAnimationFrame(()=>$('#ringV').style.strokeDashoffset=326.7*(1-d.total/100));$('#ringV').style.stroke=col(d.total/100);
+  $('#resGrade').textContent=d.grade;$('#resSub').textContent=(d.client?d.client+' · ':'')+`${EX[multi.k].name} from 3 angles · ${d.sub}`;
+  $('#progNote').innerHTML=client()?`Each view was saved to <b>${esc(client().name)}</b>’s history. Tap a view above for its full breakdown.`:'Tap a view above for its full breakdown.';$('#progNote').hidden=false;
+  $('#overall').hidden=false;$('#overall').innerHTML=`<h3>Overall form, all angles</h3><p style="margin:6px 0 0">${d.lines.map(esc).join(' ')}</p><div class="stats">${d.views.map(v=>`<div><b style="color:${col(v.total/100)}">${v.total}</b><span>${v.view} · ${v.n} reps</span></div>`).join('')}</div>`;
+  $('#good').innerHTML=d.good.length?d.good.map(g=>`<li><b>${esc(g.label)}</b> <span class="mut small">${g.pts}/${g.w}</span></li>`).join(''):'<li class="mut">Nothing scored consistently high yet. Start with the fixes below.</li>';
+  $('#fixes').innerHTML=d.fixes.length?d.fixes.map((f,i)=>`<div class="fix"><h3>${i+1}. ${esc(f.cue)} <span class="mut small" style="font-family:Inter">(${f.view} view, +${f.pts} pts available)</span></h3><p class="small mut">${esc(f.label)}, worst on rep ${f.rep}: ${esc(f.val)}</p><p>${esc(f.fix)}</p>${f.drill?`<p><b>Drill:</b> ${esc(f.drill)}</p>`:''}</div>`).join(''):'<p>Nothing significant to fix from any angle. Keep the form as the weight goes up.</p>';
+  if(d.lr.length){$('#lrWrap').hidden=false;$('#lr').innerHTML=`<ul class="good">${d.lr.map(l=>`<li>${esc(l)}</li>`).join('')}</ul><p class="small mut">Tap the Back or Front tab above for likely causes, quick checks and a plan to fix each one.</p>`}
+  $('#crits').innerHTML=d.views.map(v=>`<div class="crit"><div><b>${VNAME[v.view]} view</b><div class="small mut">${v.view==='side'?'Depth, back angle, bar path, tempo':'Left–right balance, knee and hip control'} · ${v.n} reps</div></div><div class="pts">${v.total}/100</div></div>`).join('');
+  coachData=d;
+  summaryText=(d.client?d.client+' · ':'')+`${EX[multi.k].name}, 3 views: ${d.total}/100 (${d.sub})\n${d.lines.join(' ')}`+(d.good.length?`\n\nGood: ${d.good.map(g=>g.label).join(', ')}`:'')
+    +(d.lr.length?`\n\nLeft vs right:\n${d.lr.join('\n')}`:'')+(d.fixes.length?`\n\nHow to improve:\n`+d.fixes.map((f,i)=>`${i+1}. ${f.cue} (${f.view} view). ${f.fix}${f.drill?` Drill: ${f.drill}`:''}`).join('\n'):'')}
+function showMultiVideo(){const vs=multi.done.filter(s=>s.blob);if(!vs.length){showVideo(null);return}
+  showVideo(vs[vs.length-1].blob);$('#saveAll').hidden=vs.length<2;
+  $('#vidNote').textContent=`This is the last view${S.cards!=='off'?', with the coaching notes for all 3 views at the end':''}. Tap a view above to watch the others.`}
+$('#saveAll').onclick=async()=>{const vs=multi?multi.done.filter(s=>s.blob):[];if(!vs.length)return;const d=new Date(),day=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+  const files=vs.map(s=>new File([s.blob],`FormCoach-${multi.k}-${s.view}-${day}.${recType.includes('mp4')?'mp4':'webm'}`,{type:recType}));
+  try{if(navigator.canShare&&navigator.canShare({files})){const wt=summaryText&&navigator.canShare({files,text:summaryText});await navigator.share(wt?{files,title:'Form Coach: 3 views',text:summaryText}:{files,title:'Form Coach: 3 views'});return}}catch(e){if(e&&e.name==='AbortError')return}
+  for(const f of files){const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,400))}
+  $('#vidNote').textContent='Saved to your Downloads.'};
 $('#finish').onclick=finish;
 
 // ── coaching notes: slides added to the end of the video, and a one-page coaching card image ──
@@ -850,7 +937,7 @@ function drawSlide(c,W,H,sl,t,idx,n){
     blocks(c,[{t:'WHAT WENT WELL',font:s=>fH(700,s),size:u*1.7,col:'#3ddc84',after:u*.6},...d.good.slice(0,5).map(g=>({t:`${g.label}  ${g.pts}/${g.w}`,font:s=>fB(600,s),size:u*1.05,indent:u*1.2,dot:'#3ddc84',after:u*.35})),
       ...(d.rir?[{t:`Effort: ${rirTxt(d.rir)} at the end of the set.`,font:s=>fB(500,s),size:u*.85,col:'rgba(255,255,255,.7)',before:u*.4}]:[])],x,y+u*.4,cw,h-u*.4)}
   else if(sl.k==='fix'){const f=d.fixes[sl.i];
-    blocks(c,[{t:`FIX ${sl.i+1} OF ${d.fixes.length} · +${f.pts} POINTS AVAILABLE`,font:s=>fH(700,s),size:u*.85,col:'#ff4d63',after:u*.25},
+    blocks(c,[{t:`FIX ${sl.i+1} OF ${d.fixes.length}${f.view?` · ${f.view.toUpperCase()} VIEW`:''} · +${f.pts} POINTS`,font:s=>fH(700,s),size:u*.85,col:'#ff4d63',after:u*.25},
       {t:f.cue,font:s=>fH(700,s),size:u*1.9,lh:1.1,after:u*.55},
       {t:`What we saw: ${f.label.toLowerCase()}, worst on rep ${f.rep}: ${f.val}.`,font:s=>fB(500,s),size:u*.75,col:'rgba(255,255,255,.65)',after:u*.6},
       {t:'HOW TO FIX IT',font:s=>fH(700,s),size:u*.85,col:'#ffd23f',after:u*.12},{t:f.fix,font:s=>fB(500,s),size:u*.95,after:u*.55},
@@ -885,7 +972,7 @@ function coachCard(){
   y+=R*2+u*.9;y+=chipsRow(c,d.T,W/2,y,w,u*.85)+u*.8;
   put([{t:d.lines.join(' '),font:s=>fB(500,s),size:u*.78,col:'rgba(255,255,255,.88)'}],u*.8);
   if(d.good.length)put([{t:'WHAT WENT WELL',font:s=>fH(700,s),size:u*1.1,col:'#3ddc84',after:u*.3},...d.good.map(g=>({t:`${g.label}  ${g.pts}/${g.w}`,font:s=>fB(600,s),size:u*.78,indent:u*.9,dot:'#3ddc84',after:u*.2}))],u*.7);
-  d.fixes.forEach((f,i)=>{    const B=[{t:`FIX ${i+1} · +${f.pts} POINTS`,font:s=>fH(700,s),size:u*.75,col:'#ff4d63',after:u*.15},{t:f.cue,font:s=>fH(700,s),size:u*1.3,lh:1.1,after:u*.3},
+  d.fixes.forEach((f,i)=>{    const B=[{t:`FIX ${i+1}${f.view?` · ${f.view.toUpperCase()} VIEW`:''} · +${f.pts} POINTS`,font:s=>fH(700,s),size:u*.75,col:'#ff4d63',after:u*.15},{t:f.cue,font:s=>fH(700,s),size:u*1.3,lh:1.1,after:u*.3},
       {t:`What we saw: ${f.label.toLowerCase()}, worst on rep ${f.rep}: ${f.val}.`,font:s=>fB(500,s),size:u*.62,col:'rgba(255,255,255,.6)',after:u*.35},
       {t:`How to fix it: ${f.fix}`,font:s=>fB(500,s),size:u*.72,after:u*.25},...(f.drill?[{t:`Drill: ${f.drill}`,font:s=>fB(600,s),size:u*.72,col:'#ffd23f'}]:[])];
     const bh=blocks(c,B,x+u*.5,0,w-u*1,0,false);c.fillStyle='rgba(255,255,255,.07)';c.beginPath();c.roundRect?c.roundRect(x,y,w,bh+u,u*.4):c.rect(x,y,w,bh+u);c.fill();
@@ -902,10 +989,10 @@ async function saveCard(btn){
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Form Coach notes'});return}}catch(e){if(e&&e.name==='AbortError')return}
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)}
 $('#cardBtn').onclick=e=>saveCard(e.currentTarget);$('#cardBtn2').onclick=e=>saveCard(e.currentTarget);
-$('#quit').onclick=()=>{stop();stopRec(false);screen('home')};
+$('#quit').onclick=()=>{stop();stopRec(false);endMulti();screen('home')};
 $('#flip').onclick=async()=>{S.cam=S.cam==='user'?'environment':'user';store.set('settings',S);segInit('#camSeg','cam');try{await openCam();smooth=null}catch(e){msg(e.message,'bad')}};
-$('#again').onclick=()=>pick(exKey);
-$('#home2').onclick=()=>{renderClientBar();screen('home')};
+$('#again').onclick=()=>pick(multi?multi.k:exKey);
+$('#home2').onclick=()=>{endMulti();renderClientBar();screen('home')};
 
 let summaryText='',testAns=null,sessionRec=null,lrLines=[],coachData=null;
 // ── what an imbalance usually means, how to check it, and how to fix it (o = the other side) ──
