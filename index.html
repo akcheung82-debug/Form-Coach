@@ -325,7 +325,7 @@ function features(P,o={}){
     thigh:Math.asin(clamp((kn.y-hp.y)/femur,-1,1))*D,
     shFoot:footOK?face*(sh.x-mid.x)/leg:NaN,wrFoot:footOK?face*(wr.x-mid.x)/leg:NaN,
     wrLeg:face*(wr.x-lx)/femur,noseUp:(wr.y-P[0].y)/torso,wrKnee:face*(wr.x-kn.x)/leg,
-    heel:footOK?(J('to').y-J('he').y)/tibia:NaN,heelB:footOKB?(K('to').y-K('he').y)/(dist(K('kn'),anB)||1):NaN,
+    heel:footOK?(J('to').y-J('he').y)/tibia:NaN,anRaw:footOK?J('an').y:NaN,tibPx:tibia,heelB:footOKB?(K('to').y-K('he').y)/(dist(K('kn'),anB)||1):NaN,
     sag:(hp.y-lineY)/torso,hipY:hp.y/torso,shWr:(wr.y-sh.y)/upper,foreV:Math.atan2(Math.abs(wr.x-J('el').x),Math.abs(wr.y-J('el').y))*D,shin:Math.atan2(face*(kn.x-an.x),an.y-kn.y)*D,wrSh:face*(wr.x-sh.x)/upper,neck:ang(J('ear'),sh,hp),
     knY:kn.y/tibia,knYB:K('kn').y/tibia,anY:an.y/tibia,anYB:anB.y/tibia,hipX:hp.x/torso,
     seg:{torso:seen.sh?torso:NaN,femur:aOK?femur:NaN,tibia:aOK?tibia:NaN,arm:seen.sh&&seen.el&&seen.wr?upper+fore:NaN}};

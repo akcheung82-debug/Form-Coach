@@ -73,6 +73,15 @@ const vals=(F,k)=>F.map(f=>f[k]).filter(Number.isFinite);
 const mx=(F,k)=>{const v=vals(F,k);return v.length?Math.max(...v):NaN}, mn=(F,k)=>{const v=vals(F,k);return v.length?Math.min(...v):NaN};
 // ignores frames where a value couldn't be measured (e.g. foot hidden); NaN if none
 const mxF=(F,k)=>{const v=F.map(f=>f[k]).filter(Number.isFinite);return v.length?Math.max(...v):NaN};
+// Heel lift, cross-checked with the ankle. When the heel really comes up, the foot pivots on the ball
+// and the ankle rises with it. The tracker sometimes "tips" the foot instead (heel point slides up the
+// back of the ankle while the toe point drops) as the shin angles forward; then the ankle stays at floor height.
+// So a heel only counts as lifted as far as the ankle rose too (ankle rises ~0.7× the heel; 0.6 allows slack).
+const medV=a=>{const s=a.filter(Number.isFinite).sort((x,y)=>x-y);return s.length?s[s.length>>1]:NaN};
+const heelLift=R=>{const F=R.F,tb=medV(F.map(f=>f.tibPx)),a0=medV(F.slice(0,5).map(f=>f.anRaw));
+  // the ankle must clearly rise (past a small dead band for camera shake / tracker wobble) before a heel lift counts
+  const v=F.map(f=>{const h=f.heel-R.ctx.heel;if(!Number.isFinite(h))return NaN;const a=(a0-f.anRaw)/tb;return Number.isFinite(a)?Math.min(h,Math.max(0,a-.02)/.7):h}).filter(Number.isFinite).sort((x,y)=>x-y);
+  return v.length?v[Math.floor((v.length-1)*.9)]:NaN}; // 90th percentile: one glitchy frame can't fail the rep
 const plankFrames=R=>{const G=R.F.filter(f=>Math.abs(f.lean)>65);return G.length?G:[R.bf]};
 const durS=R=>(R.T[R.T.length-1]-R.T[0])/1000;
 const jumpH=R=>Number.isFinite(R.ctx.hipY)?R.ctx.hipY-mn(R.after,'hipY'):NaN;
@@ -96,7 +105,7 @@ window.EXERCISES={
     fix:'Your lean limit is set from your thigh-to-torso ratio — longer thighs earn more lean. Going past it usually means hips rising first or losing your brace.',drill:'Front-loaded squats (goblet or front squat) and heel-elevated squats to teach an upright torso; big breath and brace before every rep.'},
    {id:'balance',label:'Balance over mid-foot',w:15,score:R=>Number.isFinite(R.bf.shFoot)?lin(Math.abs(R.bf.shFoot),.12,.35):NaN,val:R=>`shoulders ${r0(Math.abs(R.bf.shFoot)*100)}% of leg length ${R.bf.shFoot>0?'ahead of':'behind'} mid-foot at the bottom`,cue:'Weight on mid-foot',
     fix:'The bar (your shoulders) should stay stacked over the middle of the foot. Drifting forward loads the lower back; sitting back too far tips you onto your heels.',drill:'Squat with toes lightly lifted for a set to feel mid-foot pressure, then grip the floor with the whole foot.'},
-   {id:'heels',label:'Heels down',w:10,score:R=>lin(mxF(R.F,'heel')-R.ctx.heel,.04,.14),val:R=>(mxF(R.F,'heel')-R.ctx.heel)>.06?'heels lifting':'heels stayed down',cue:'Keep heels down',
+   {id:'heels',label:'Heels down',w:10,score:R=>lin(heelLift(R),.03,.12),val:R=>heelLift(R)>.05?'heels lifting':'heels stayed down',cue:'Keep heels down',
     fix:'Heels rising means the ankles have run out of range, so the knees can’t travel forward enough.',drill:'Knee-to-wall ankle drill, calf stretching, or squat with small plates / squat shoes under the heels while you build range.'},
    W(tempo(1.2,.4),10),
    {id:'lockout',label:'Full lockout',w:10,score:R=>lin(Math.min(mx(R.after,'knee'),mx(R.after,'hip')),170,150),val:R=>`hips ${r0(mx(R.after,'hip'))}°, knees ${r0(mx(R.after,'knee'))}° at the top`,cue:'Stand all the way up',
@@ -374,7 +383,7 @@ window.EXERCISES={
     fix:'A goblet squat should stay more upright than a back squat because the weight is in front. Folding forward usually means the bell has drifted away from the chest or the ankles are tight.',drill:'Hold the bell against the sternum with elbows down; heel-elevated goblet squats if ankles limit you.'},
    {id:'close',label:'Bell kept close',w:10,score:R=>lin(mx(R.F,'wrSh'),.6,1.2),val:R=>`hands up to ${r0(Math.max(0,mx(R.F,'wrSh'))*100)}% of an upper-arm length in front of the shoulders`,cue:'Keep the bell on your chest',
     fix:'If the bell drifts forward it pulls the chest down with it.',drill:'Squeeze the bell into the sternum; lighter bell until it stays put.'},
-   {id:'heels',label:'Heels down',w:10,score:R=>lin(mxF(R.F,'heel')-R.ctx.heel,.04,.14),val:R=>(mxF(R.F,'heel')-R.ctx.heel)>.06?'heels lifting':'heels stayed down',cue:'Keep heels down',
+   {id:'heels',label:'Heels down',w:10,score:R=>lin(heelLift(R),.03,.12),val:R=>heelLift(R)>.05?'heels lifting':'heels stayed down',cue:'Keep heels down',
     fix:'Heels rising means the ankles have run out of range.',drill:'Knee-to-wall ankle drill; small plates under the heels while you build range.'},
    {id:'tempo',label:'Control on the way down',w:15,score:R=>lin(R.ecc,1.5,.5),val:R=>`${R.ecc.toFixed(1)} s lowering (aim ≥ 1.5 s)`,cue:'Slow the lowering',
     fix:'Goblet squats are ideal for slow, controlled reps that groove the pattern.',drill:'3-1-1 tempo: 3 s down, 1 s pause, 1 s up.'},
