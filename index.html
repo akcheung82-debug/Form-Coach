@@ -253,6 +253,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
 
 <script src="exercises.js"></script>
 <script src="anatomy.js"></script>
+<script src="mp4fix.js"></script>
 <script type="module">
 {
 //#LOGIC-START
@@ -775,7 +776,8 @@ function startRec(){
     rec=new MediaRecorder(st,{mimeType:mime,videoBitsPerSecond:4e6});rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};rec.start(1000)}catch(e){console.warn('recording unavailable',e);rec=null}}
 function stopRec(keep=true){return new Promise(res=>{
   if(!rec||rec.state==='inactive'){rec=null;return res(null)}
-  rec.onstop=()=>{const b=keep&&chunks.length?new Blob(chunks,{type:recType}):null;rec=null;chunks=[];res(b)};
+  rec.onstop=()=>{const b=keep&&chunks.length?new Blob(chunks,{type:recType}):null;rec=null;chunks=[];
+    if(b&&window.FormCoachMP4)window.FormCoachMP4.fixBlob(b).then(res,()=>res(b));else res(b)}; // rebuild the phone's streamed MP4 as a normal file so every app can open it
   try{rec.stop()}catch{rec=null;res(null)}})}
 function compose(t){
   const vw=video.videoWidth||cv.width||640,vh=video.videoHeight||cv.height||480;
