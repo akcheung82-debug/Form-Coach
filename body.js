@@ -116,10 +116,19 @@ function side(o){
   g.cut1=g.s.length;
   // trunk outline (back side up, neck, front side down)
   const B=[[-.06,-9.6],[.1,-11],[.22,-9.2],[.36,-9.6],[.5,-11.2],[.66,-12.6],[.8,-12.8],[.92,-11.6],[1,-8.6]],Fr=[[1,7],[.92,10.8],[.8,13],[.7,12.4],[.56,10.6],[.4,10.6],[.26,10.4],[.12,9.2],[-.06,8.2]];
-  const tr=[...B.map(([a,x])=>T(a,x)),T(1.08,-5.5),add(neck,mul(HU,3)),T(1.08,3.5),...Fr.map(([a,x])=>T(a,x))];
+  const th0=new Seg(nL.h,nL.kn,PROF.thigh),unit=v=>mul(v,1/(len(v)||1)),gTop=T(.2,-9.6),gBot=th0.at(.2,-1);
+  const gOut=unit(add(mul(Fw,-1),mul(th0.n,-1))),ao=0; // backwards: between the back of the trunk and the back of the thigh
+  // the seat: a rounded arc around a point just behind the hip joint, from the back of the pelvis to the back of the thigh
+  const gC=add(hip,mul(gOut,3.5)),ang=v=>Math.atan2(v[1],v[0]),a0=ang(sub(gTop,gC));let a1=ang(sub(gBot,gC));
+  let d1=a1-a0;while(d1<=-Math.PI)d1+=2*Math.PI;while(d1>Math.PI)d1-=2*Math.PI;
+  {const midDot=d=>{const m=a0+d/2;return Math.cos(m)*gOut[0]+Math.sin(m)*gOut[1]},alt=d1-Math.sign(d1)*2*Math.PI;if(midDot(alt)>midDot(d1))d1=alt} // sweep the way that passes behind the hip
+  const r0=len(sub(gTop,gC)),r1=len(sub(gBot,gC)),arc=t=>{const a=a0+d1*t,r=Math.min(r0+(r1-r0)*t,9.5)+2.2*Math.sin(Math.PI*t);return add(gC,[Math.cos(a)*r,Math.sin(a)*r])};
+  const trB=B.map(([a,x])=>T(a,x));trB[0]=arc(.55);trB[1]=arc(.25);
+  const tr=[...trB,T(1.08,-5.5),add(neck,mul(HU,3)),T(1.08,3.5),...Fr.map(([a,x])=>T(a,x))];
   g.skin(curve(tr));
-  // glute
-  g.muscle([T(.24,-9.4),T(.12,-11.6),T(-.04,-12.6),T(-.2,-11),T(-.27,-6),T(-.16,-1.5),T(.02,-2.5),T(.14,-5)],across([T(.22,-9.4),T(.1,-11.6),T(-.06,-12.4),T(-.22,-10)],[T(.12,-4),T(.02,-3),T(-.1,-2),T(-.2,-3)],6),hot.has('glutes'));
+  // glute: the rounded seat between the back of the pelvis and the back of the thigh, so it follows the hip as it bends
+  {const outer=[0,.12,.25,.38,.5,.62,.75,.88,1].map(arc),inner=outer.map((p,i)=>i===0||i===outer.length-1?p:add(gC,mul(sub(p,gC),.12+.5*Math.abs(i/(outer.length-1)-.5))));
+   g.muscle([...outer,...inner.slice(1,-1).reverse()],across(outer,inner,6).map(f=>f.slice(1,-1)),hot.has('glutes'))}
   // lower back (erector), lat, serratus, oblique, pec, trap
   g.muscle([T(.44,-10.2),T(.3,-9.2),T(.16,-9.8),T(.16,-7.2),T(.3,-6.6),T(.44,-7.4)],across([T(.44,-9.8),T(.3,-9),T(.18,-9.6)],[T(.44,-7.6),T(.3,-6.8),T(.18,-7.4)],4),hot.has('back'));
   const latE=[T(.84,-12.5),T(.7,-12.4),T(.56,-11.4),T(.44,-10.4),T(.3,-9.1)],ap=T(.84,-3.5);
