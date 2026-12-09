@@ -30,14 +30,20 @@ function buildSide(p){
     far:{...leg(p.thigh2??p.thigh??0,p.shin2??p.shin??0,p.foot2??p.foot),...arm(p.upper2??p.upper??0,p.fore2??p.fore??0,p.hand2??p.hand)}};
 }
 let GID=0;
+const BODY=()=>(typeof window!=='undefined'&&window.FormCoachBody)||(typeof require!=='undefined'?(()=>{try{return require('./body.js')}catch(e){return null}})():null);
+const HOTMAP={forearms:'forearm'};
 function anatomySVG(a){
   if(!a)return'';
   if(a.front)return frontSVG(a);
-  const p=a.p,targets=a.t||[],equip=a.e||[],J=buildSide(p),id='an'+(++GID);
-  const off=[1.6,-1.2],F={};for(const k in J.far)F[k]=[J.far[k][0]+off[0],J.far[k][1]+off[1]];
+  const p=a.p,targets=a.t||[],equip=a.e||[],J=buildSide(p),id='an'+(++GID),B=BODY();
+  let gb=null;
+  if(B){gb=B.side({...p,hot:targets.map(t=>HOTMAP[t]||t)});const q=gb.pts,h=v=>[v[0]*.5,v[1]*.5],at=(w,d,l)=>[w[0]+d[0]*l,w[1]+d[1]*l];
+    Object.assign(J,{hip:[0,0],sh:h(q.sh),head:h(q.hc),kn:h(q.nKn),an:h(q.nAn),to:h(q.toe),el:h(q.nEl),wr:h(q.nWr)});J.hd=at(J.wr,q.handDir,2.6);J.ht=at(J.wr,q.handDir,5);
+    const fw=h(q.fWr);J.far={kn:h(q.fKn),an:h(q.fAn),to:h(q.fToe),el:h(q.fEl),wr:fw,hd:at(fw,q.fHandDir,2.6),ht:at(fw,q.fHandDir,5)}}
+  const off=gb?[0,0]:[1.6,-1.2],F={};for(const k in J.far)F[k]=[J.far[k][0]+off[0],J.far[k][1]+off[1]];
   const fsh=[J.sh[0]+off[0],J.sh[1]+off[1]],fhip=[J.hip[0]+off[0],J.hip[1]+off[1]];
   const pt=s=>Array.isArray(s)?s:[(J[s.at]||[0,0])[0]+((s.off||[0,0])[0]),(J[s.at]||[0,0])[1]+((s.off||[0,0])[1])];
-  const feetY=Math.max(J.an[1],J.to[1],F.an[1],F.to[1],J.ht[1]-.4,F.ht[1]-.4)+2.4; // hands count too (push-ups)
+  const feetY=Math.max(J.an[1]+(gb?3.1:0),J.to[1],F.an[1]+(gb?3.1:0),F.to[1],J.ht[1]-.4,F.ht[1]-.4)+(gb?.6:2.4); // hands count too (push-ups)
   const floorY=p.floor??(feetY+(p.air||0));
   // bounding box: body, equipment, floor
   const bpts=[J.head,J.sh,J.hip,J.kn,J.an,J.to,J.el,J.wr,J.ht,F.kn,F.an,F.to,F.el,F.wr,F.ht];
@@ -50,6 +56,7 @@ function anatomySVG(a){
     else if(e.type==='leg'){const c=pt(e);epts.push(c,[c[0],floorY])}
     else if(e.type==='rail'){epts.push([e.x1,floorY-e.h],[e.x2,floorY])}
     else{const c=pt(e),r=e.r||e.w||4;epts.push([c[0]-r,c[1]-r],[c[0]+r,c[1]+r])}}
+  if(gb){const T0=gb.pts.T;bpts.push(...[[.3,-12],[.7,-13],[.75,13],[-.15,-12.6]].map(([u,o])=>{const v=T0(u,o);return[v[0]*.5,v[1]*.5]}))}
   const all=[...bpts,...epts],xs=all.map(q=>q[0]),ys=all.map(q=>q[1]);
   const minX=Math.min(...xs)-7,maxX=Math.max(...xs)+7,minY=Math.min(...ys,J.head[1]-LEN.head)-4,maxY=floorY;
   const k=Math.min(90/(maxX-minX),82/(maxY-minY)),tx=50-(minX+maxX)/2*k,ty=90-maxY*k,T=q=>[q[0]*k+tx,q[1]*k+ty];
@@ -74,7 +81,8 @@ function anatomySVG(a){
   const eq=where=>equip.filter(e=>(e.layer||'front')===where).map(e=>{
     const c=['rect','line','post','sled','rail','box','leg'].includes(e.type)?null:T(pt(e)),r=(e.r||0)*k;
     switch(e.type){
-      case'plate':return`<circle cx="${c[0]}" cy="${c[1]}" r="${r}" fill="url(#${id}p)" opacity="${e.op??.85}"/><circle cx="${c[0]}" cy="${c[1]}" r="${r*.92}" fill="none" stroke="#5d6670" stroke-width="${.5*k}" opacity=".8"/><circle cx="${c[0]}" cy="${c[1]}" r="${r*.2}" fill="#7d868f"/><circle cx="${c[0]}" cy="${c[1]}" r="${r*.09}" fill="#1b1f23"/>`;
+      case'plate':{const see=(e.layer||'front')!=='back'&&(e.layer||'front')!=='behind'; // a plate in front of the body is see-through, so the muscles still show
+        return`<circle cx="${c[0]}" cy="${c[1]}" r="${r}" fill="url(#${id}p)" opacity="${e.op??(see?.42:.85)}"/><circle cx="${c[0]}" cy="${c[1]}" r="${r}" fill="none" stroke="#2a3036" stroke-width="${.7*k}" opacity="${see?.7:0}"/><circle cx="${c[0]}" cy="${c[1]}" r="${r*.92}" fill="none" stroke="#5d6670" stroke-width="${.5*k}" opacity=".8"/><circle cx="${c[0]}" cy="${c[1]}" r="${r*.2}" fill="#7d868f"/><circle cx="${c[0]}" cy="${c[1]}" r="${r*.09}" fill="#1b1f23"/>`;}
       case'db':return`<circle cx="${c[0]}" cy="${c[1]}" r="${r}" fill="url(#${id}p)"/><circle cx="${c[0]}" cy="${c[1]}" r="${r*.55}" fill="none" stroke="#5d6670" stroke-width="${.45*k}"/><circle cx="${c[0]}" cy="${c[1]}" r="${r*.16}" fill="#8a939b"/>`;
       case'bar':return`<circle cx="${c[0]}" cy="${c[1]}" r="${r||1.6*k}" fill="#8a939b" stroke="#2b3036" stroke-width="${.5*k}"/>`;
       case'ball':return`<circle cx="${c[0]}" cy="${c[1]}" r="${r}" fill="url(#${id}b)" stroke="#7a560e" stroke-width="${.4*k}"/><path d="M${c[0]-r},${c[1]} Q${c[0]},${c[1]+r*.45} ${c[0]+r},${c[1]}" fill="none" stroke="#7a560e" stroke-width="${.35*k}" opacity=".6"/>`;
@@ -132,7 +140,11 @@ function anatomySVG(a){
   const headPath='M-.5,.95 C-1,.62 -1.06,-.4 -.62,-.86 C-.22,-1.16 .52,-1.08 .78,-.62 C.88,-.42 .86,-.26 .9,-.12 C.95,-.04 1.04,.05 1.04,.14 C1.04,.22 .96,.25 .9,.27 C.93,.33 .92,.38 .89,.42 C.92,.48 .9,.55 .84,.58 C.88,.64 .86,.74 .72,.78 C.48,.84 .22,.78 .08,.7 C-.06,.78 -.26,.92 -.5,.95Z';
   defs+=`<radialGradient id="${id}hd" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fbf7f3"/><stop offset=".65" stop-color="#e5dbd2"/><stop offset="1" stop-color="#b9ab9f"/></radialGradient>`;
   const headSVG=`<g transform="${M}"><path d="${headPath}" fill="url(#${id}hd)" stroke="#5f5650" stroke-width="${.55/LEN.head}" stroke-linejoin="round"/><path d="M-.2,-.08 C-.32,-.06 -.36,.14 -.26,.24 C-.18,.3 -.1,.22 -.12,.1" fill="#d9ccc0" stroke="#8a7e74" stroke-width="${.35/LEN.head}"/><path d="M.5,-.24 C.62,-.3 .74,-.28 .82,-.22" fill="none" stroke="#8a7e74" stroke-width="${.4/LEN.head}" stroke-linecap="round"/><path d="M.62,-.11 l.13,.01" stroke="#6f655d" stroke-width="${.45/LEN.head}" stroke-linecap="round"/><path d="M.84,.48 l-.1,0" stroke="#9a8d82" stroke-width="${.3/LEN.head}" stroke-linecap="round"/></g>`;
-  let s=eq('back')+group(farParts,'#6f665f')+eq('behind')+group(trunk,'#5f5650')+headSVG;
+  let s;
+  if(gb){const G=str=>`<g transform="translate(${tx.toFixed(2)},${ty.toFixed(2)}) scale(${(k*.5).toFixed(4)})">${str}</g>`;
+    s=gb.defs()+eq('back')+G(gb.s.slice(0,gb.cut1))+eq('behind')+G(gb.s.slice(gb.cut1,gb.cut2))+eq('mid')+G(gb.s.slice(gb.cut2))+eq('front')}
+  else{
+  s=eq('back')+group(farParts,'#6f665f')+eq('behind')+group(trunk,'#5f5650')+headSVG;
   s+=muscle(J.hip,J.sh,PROF.torso,-1,-1,-.08,.26,'glutes',{inner:.15,inset:.9,pw:.45})
     +muscle(J.hip,J.sh,PROF.torso,-1,-1,.3,.92,'back',{inner:.1,inset:.86,pw:.6})
     +muscle(J.hip,J.sh,PROF.torso,-1,1,.56,.98,'chest',{inner:.08,inset:.92,pw:.35})
@@ -143,6 +155,7 @@ function anatomySVG(a){
   s+=muscle(J.sh,J.el,PROF.upper,1,1,.24,.9,'biceps',{inner:.1,inset:.86,pw:.6})+muscle(J.sh,J.el,PROF.upper,1,-1,.18,.9,'triceps',{inner:.1,inset:.86,pw:.55})
     +muscle(J.el,J.wr,PROF.fore,1,1,.04,.62,'forearms',{inner:.08,inset:.86,pw:.5})+capDelt(J.sh,J.el);
   s+=eq('front');
+  }
   const tk=[J.sh,J.el,J.wr,J.hip,J.kn,J.an,J.to].map(T),bn=[[0,1],[1,2],[0,3],[3,4],[4,5],[5,6]];
   s+=bn.map(([a1,b1])=>`<line x1="${tk[a1][0]}" y1="${tk[a1][1]}" x2="${tk[b1][0]}" y2="${tk[b1][1]}" stroke="#ff3b55" stroke-width="1" stroke-linecap="round"/>`).join('');
   s+=tk.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="1.55" fill="#fff" stroke="#14171a" stroke-width=".55"/>`).join('');
@@ -151,6 +164,21 @@ function anatomySVG(a){
 }
 // front view (used for the lateral raise): symmetric figure, arms raised to `abd` degrees
 function frontSVG(a){
+  const B=BODY();if(B&&!a.oldFront)return frontSculpt(a,B);
+  return frontOld(a)}
+function frontSculpt(a,B){
+  const abd=a.abd??85,targets=(a.t||[]).map(t=>HOTMAP[t]||t),g=B.frontBack({hot:targets,upperL:-abd,upperR:abd,foreL:-abd,foreR:abd},false),q=g.pts;
+  const hd=[q.handL,q.handR],pts=[q.head,q.wrL,q.wrR,...hd,q.anL,q.anR,[q.T(1,-22)[0],q.head[1]],[q.T(1,22)[0],q.head[1]]];
+  const minX=Math.min(...pts.map(v=>v[0]))-12,maxX=Math.max(...pts.map(v=>v[0]))+12,minY=Math.min(...pts.map(v=>v[1]))-6,maxY=Math.max(q.anL[1],q.anR[1])+9;
+  const k=Math.min(92/(maxX-minX),84/(maxY-minY)),tx=50-(minX+maxX)/2*k,ty=91-maxY*k,T=v=>[v[0]*k+tx,v[1]*k+ty],id='an'+(++GID);
+  const dbs=a.noDb?'':hd.map((c,i)=>{const p=T(c),r=7.2*k;return`<g><rect x="${p[0]-r*.28}" y="${p[1]-r*1.25}" width="${r*.56}" height="${r*2.5}" rx="${r*.2}" fill="#3a4148"/><circle cx="${p[0]}" cy="${p[1]-r}" r="${r*.62}" fill="url(#${id}p)"/><circle cx="${p[0]}" cy="${p[1]+r}" r="${r*.62}" fill="url(#${id}p)"/></g>`}).join('');
+  const tk=[q.shL,q.elL,q.wrL,q.shR,q.elR,q.wrR,q.hpL,q.knL,q.anL,q.hpR,q.knR,q.anR].map(T),bn=[[0,1],[1,2],[3,4],[4,5],[0,3],[0,6],[3,9],[6,9],[6,7],[7,8],[9,10],[10,11]];
+  const fy=T([0,maxY-4])[1];
+  return`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><radialGradient id="${id}p" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#4a525b"/><stop offset=".75" stop-color="#262b31"/><stop offset="1" stop-color="#14171a"/></radialGradient></defs>${g.defs()}
+<ellipse cx="50" cy="${fy+.6}" rx="22" ry="2" fill="#000" opacity=".07"/><line x1="4" y1="${fy}" x2="96" y2="${fy}" stroke="#d6dade" stroke-width="1.2"/>
+<g transform="translate(${tx.toFixed(2)},${ty.toFixed(2)}) scale(${k.toFixed(4)})">${g.s}</g>${dbs}
+${bn.map(([a1,b1])=>`<line x1="${tk[a1][0]}" y1="${tk[a1][1]}" x2="${tk[b1][0]}" y2="${tk[b1][1]}" stroke="#ff3b55" stroke-width="1" stroke-linecap="round"/>`).join('')}${tk.map(v=>`<circle cx="${v[0]}" cy="${v[1]}" r="1.55" fill="#fff" stroke="#14171a" stroke-width=".55"/>`).join('')}</svg>`}
+function frontOld(a){
   const id='an'+(++GID),abd=a.abd??85,targets=a.t||[],on=m=>targets.includes(m),k=.88,cx=50,hy=90-47*.88;
   const T=q=>[cx+q[0]*k,hy+q[1]*k];
   const shL=[-8.5,-25],shR=[8.5,-25],hL=[-5.2,0],hR=[5.2,0],kL=[-5.6,22.5],kR=[5.6,22.5],aL=[-5.9,44.5],aR=[5.9,44.5];
