@@ -687,11 +687,15 @@ window.EXERCISES={
 // signal and checks. Frame values: shift, hipTilt, shTilt, lean, wrTilt, valgL, valgR, hipH, shH, wrUp.
 // R.ctx.view is 'front' or 'back'; dev() compares against the athlete's own standing position.
 const X=window.EXERCISES;
-const dev=(R,k,b)=>Math.max(...R.F.map(f=>Math.abs(f[k]-(R.ctx[b]||0))));
-const sgn=(R,k,b)=>{let best=0;for(const f of R.F){const d=f[k]-(R.ctx[b]||0);if(Math.abs(d)>Math.abs(best))best=d}return best};
+// Left/right checks use a held position, not the single worst frame: 85% of the rep's frames are within this value,
+// so one jumpy frame (common from behind, where the hips and knees are covered at the bottom) can't fail a rep.
+const held=(R,k,b)=>{const d=R.F.map(f=>f[k]-(R.ctx[b]||0)).filter(Number.isFinite).sort((x,y)=>Math.abs(x)-Math.abs(y));return d.length?d[Math.floor((d.length-1)*.85)]:0};
+const dev=(R,k,b)=>Math.abs(held(R,k,b));
+const sgn=(R,k,b)=>held(R,k,b);
+const q85=(F,k)=>{const v=vals(F,k).sort((x,y)=>x-y);return v.length?v[Math.floor((v.length-1)*.85)]:NaN};
 const toward=(R,d)=>((d>0)===(R.ctx.view==='front'))?'left':'right';
 const lowSide=(R,d)=>toward(R,-d);
-const worstKnee=R=>{const L=mx(R.F,'valgL')-(R.ctx.fVL||0),Rr=mx(R.F,'valgR')-(R.ctx.fVR||0),front=R.ctx.view==='front';return L>=Rr?{v:L,side:front?'right':'left'}:{v:Rr,side:front?'left':'right'}};
+const worstKnee=R=>{const L=q85(R.F,'valgL')-(R.ctx.fVL||0),Rr=q85(R.F,'valgR')-(R.ctx.fVR||0),front=R.ctx.view==='front';return L>=Rr?{v:L,side:front?'right':'left'}:{v:Rr,side:front?'left':'right'}};
 const FV={
  shift:w=>({id:'shift',label:'Hips centred (no hip shift)',w,score:R=>lin(dev(R,'shift','fShift'),.08,.25),
    val:R=>{const d=sgn(R,'shift','fShift');return Math.abs(d)<.05?'hips stayed centred':`hips shifted ${r0(Math.abs(d)*100)}% of hip width to the athlete’s ${toward(R,d)}`},

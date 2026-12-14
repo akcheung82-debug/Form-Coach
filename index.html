@@ -414,8 +414,10 @@ function scoreRep(ex,frames,ctx){
   if(ex.ecc==='down'){const seg=frames.slice(b),hi=Math.max(...seg.map(x=>x.s)),r2=hi-lo;if(r2>5){const t1=cross(seg,lo+.2*r2,true),t2=cross(seg,lo+.8*r2,true);conc=(t2-t1)/1000;vel=conc>.02?.6*r2/conc:NaN}}
   else{const seg=frames.slice(0,b+1),hi=Math.max(...seg.map(x=>x.s)),r2=hi-lo;if(r2>5){const t1=cross(seg,hi-.2*r2,false),t2=cross(seg,hi-.8*r2,false);conc=(t2-t1)/1000;vel=conc>.02?.6*r2/conc:NaN}}
   let lr=null;
-  if(F[0].front){const sg=(k,b)=>{let best=0;for(const f of F){const d=f[k]-(ctx[b]||0);if(Math.abs(d)>Math.abs(best))best=d}return best};
-    lr={shift:sg('shift','fShift'),hip:sg('hipTilt','fHip'),sh:sg('shTilt','fSh'),lean:sg('lean','fLean'),wr:sg('wrTilt','fWr'),valgL:Math.max(...F.map(f=>f.valgL))-(ctx.fVL||0),valgR:Math.max(...F.map(f=>f.valgR))-(ctx.fVR||0)}}
+  if(F[0].front){ // held positions (85% of frames within), so one jumpy frame doesn't count as a shift
+    const sg=(k,b)=>{const d=F.map(f=>f[k]-(ctx[b]||0)).filter(Number.isFinite).sort((x,y)=>Math.abs(x)-Math.abs(y));return d.length?d[Math.floor((d.length-1)*.85)]:0};
+    const hq=k=>{const v=F.map(f=>f[k]).filter(Number.isFinite).sort((x,y)=>x-y);return v.length?v[Math.floor((v.length-1)*.85)]:NaN};
+    lr={shift:sg('shift','fShift'),hip:sg('hipTilt','fHip'),sh:sg('shTilt','fSh'),lean:sg('lean','fLean'),wr:sg('wrTilt','fWr'),valgL:hq('valgL')-(ctx.fVL||0),valgR:hq('valgR')-(ctx.fVR||0)}}
   const hid=F.filter(f=>f.ankleEst).length/F.length,hidUp=F.filter(f=>f.hidden&&f.hidden.length).length/F.length;
   let tag=null;try{tag=ex.classify?ex.classify(R):null}catch{}
   return{tag,total:wIn?Math.round(parts.reduce((a,p)=>a+p.pts,0)/wIn*100):0,parts,gap:frames.gap,conc,vel,lr,hid,hidUp,yaw:ctx.yaw||0,cov:wIn/ex.criteria.reduce((a,c)=>a+c.w,0)};
