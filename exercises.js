@@ -70,6 +70,7 @@ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const lin=(x,good,bad)=>clamp((x-bad)/(good-bad),0,1);
 // max / min / mean skip frames where the value couldn't be measured (a joint hidden); NaN if none were
 const vals=(F,k)=>F.map(f=>f[k]).filter(Number.isFinite);
+const spread=(F,k)=>{const v=vals(F,k).sort((a,b)=>a-b);if(v.length<5)return NaN;const q=p=>v[Math.round((v.length-1)*p)];return q(.9)-q(.1)}; // range without the odd glitchy frame
 const mx=(F,k)=>{const v=vals(F,k);return v.length?Math.max(...v):NaN}, mn=(F,k)=>{const v=vals(F,k);return v.length?Math.min(...v):NaN};
 // ignores frames where a value couldn't be measured (e.g. foot hidden); NaN if none
 const mxF=(F,k)=>{const v=F.map(f=>f[k]).filter(Number.isFinite);return v.length?Math.max(...v):NaN};
@@ -224,7 +225,7 @@ window.EXERCISES={
     fix:'Don’t lift the bell with the arms or shoulders; they just connect you to the bell.',drill:'Towel swings (grip a towel looped through the handle).'}]},
 
  bench:{part:'Chest',order:7,figure:{lines:[[[28,56],[58,56],[74,58],[76,80],[84,80]],[[28,56],[30,40],[30,26]],[[18,26],[42,26]],[[18,62],[66,62]],[[24,62],[24,80]],[[60,62],[60,80]]],head:[18,53],floor:80,thin:[2,3,4,5]},
-  name:'Bench press',view:'Side-on at bench height, whole body in shot',signal:f=>f.elbow,enter:20,minRange:40,ecc:'down',show:f=>`Elbow ${r0(f.elbow)}° · Forearm ${r0(f.foreV)}°`,
+  name:'Bench press',view:'Bench height, whole body in shot. With a barbell, stand 20–40° towards the feet so the far arm shows above the plate',signal:f=>f.elbow,enter:20,minRange:40,ecc:'down',show:f=>`Elbow ${r0(f.elbow)}° · Forearm ${r0(f.foreV)}°`,
   criteria:[
    {id:'depth',label:'Touch the chest',w:25,score:R=>lin(mn(R.F,'elbow'),90,120),val:R=>`elbows ${r0(mn(R.F,'elbow'))}° at the bottom`,cue:'Touch your chest',
     fix:'Bring the bar to the lower chest / sternum on every rep, under control.',drill:'1 s paused bench (competition-style) at 70–75%.'},
@@ -234,7 +235,7 @@ window.EXERCISES={
     fix:'The bar should travel slightly back from the chest to finish above the shoulder joint.',drill:'Cue "push yourself away from the bar"; light tempo sets.'},
    {id:'lockout',label:'Full lockout',w:15,score:R=>lin(mx(R.after,'elbow'),165,145),val:R=>`elbows ${r0(mx(R.after,'elbow'))}° at the top`,cue:'Lock it out',
     fix:'Finish every rep with straight arms.',drill:'Board or pin press lockouts.'},
-   {id:'glutes',label:'Glutes stay on the bench',w:15,score:R=>lin(mx(R.F,'hipY')-mn(R.F,'hipY'),.05,.15),val:R=>(mx(R.F,'hipY')-mn(R.F,'hipY'))>.08?'hips lifted off the bench':'hips stayed down',cue:'Keep glutes on the bench',
+   {id:'glutes',label:'Glutes stay on the bench',w:15,score:R=>lin(spread(R.F,'hipSh'),.07,.17),val:R=>spread(R.F,'hipSh')>.1?'hips lifted off the bench':'hips stayed down',cue:'Keep glutes on the bench',
     fix:'Drive through the legs but keep the glutes in contact with the bench.',drill:'Set feet a little further back and practise leg drive with an empty bar.'},
    W(tempo(1,.3),10)]},
 
@@ -342,7 +343,7 @@ window.EXERCISES={
     fix:'Press straight up so the weight finishes above the shoulder joints, not out over the face or the stomach.',drill:'Light tempo sets focusing on the finishing position.'},
    {id:'lockout',label:'Full lockout',w:15,score:R=>lin(mx(R.after,'elbow'),165,145),val:R=>`elbows ${r0(mx(R.after,'elbow'))}° at the top`,cue:'Lock it out',
     fix:'Finish every rep with straight arms.',drill:'Pause 1 s at the top.'},
-   {id:'glutes',label:'Glutes and back stay on the bench',w:10,score:R=>lin(mx(R.F,'hipY')-mn(R.F,'hipY'),.05,.15),val:R=>(mx(R.F,'hipY')-mn(R.F,'hipY'))>.08?'hips lifted off the bench':'hips stayed down',cue:'Keep glutes on the bench',
+   {id:'glutes',label:'Glutes and back stay on the bench',w:10,score:R=>lin(spread(R.F,'hipSh'),.07,.17),val:R=>spread(R.F,'hipSh')>.1?'hips lifted off the bench':'hips stayed down',cue:'Keep glutes on the bench',
     fix:'Lifting the hips flattens the incline and turns it into a flat press.',drill:'Set the feet, squeeze the glutes into the seat, then press.'},
    {id:'tempo',label:'Control on the way down',w:15,score:R=>lin(R.ecc,1.2,.4),val:R=>`${R.ecc.toFixed(1)} s lowering (aim ≥ 1.2 s)`,cue:'Slow the lowering',
     fix:'Lower under control rather than bouncing off the chest.',drill:'2 s lowering on every rep.'}]},
@@ -431,7 +432,7 @@ window.EXERCISES={
     fix:'Finish with the dumbbells above the shoulder joints.',drill:'Light tempo sets focusing on the finishing position.'},
    {id:'lockout',label:'Full lockout',w:15,score:R=>lin(mx(R.after,'elbow'),165,145),val:R=>`elbows ${r0(mx(R.after,'elbow'))}° at the top`,cue:'Lock it out',
     fix:'Finish every rep with straight arms.',drill:'Pause 1 s at the top.'},
-   {id:'glutes',label:'Glutes stay on the bench',w:15,score:R=>lin(mx(R.F,'hipY')-mn(R.F,'hipY'),.05,.15),val:R=>(mx(R.F,'hipY')-mn(R.F,'hipY'))>.08?'hips lifted off the bench':'hips stayed down',cue:'Keep glutes on the bench',
+   {id:'glutes',label:'Glutes stay on the bench',w:15,score:R=>lin(spread(R.F,'hipSh'),.07,.17),val:R=>spread(R.F,'hipSh')>.1?'hips lifted off the bench':'hips stayed down',cue:'Keep glutes on the bench',
     fix:'Drive through the legs but keep the glutes on the bench.',drill:'Set the feet first, then press.'},
    {id:'tempo',label:'Control on the way down',w:10,score:R=>lin(R.ecc,1.2,.4),val:R=>`${R.ecc.toFixed(1)} s lowering (aim ≥ 1.2 s)`,cue:'Slow the lowering',
     fix:'Lower the dumbbells under control.',drill:'2 s lowering on every rep.'}]},

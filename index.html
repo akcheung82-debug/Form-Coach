@@ -295,6 +295,13 @@ function unYaw(P,y,w=WIDTHS){
   const mS={x:(Q[11].x+Q[12].x)/2,y:(Q[11].y+Q[12].y)/2},mH={x:(Q[23].x+Q[24].x)/2,y:(Q[23].y+Q[24].y)/2},T=dist(mS,mH);
   const half={ear:.3*T/2,sh:w.sh*T/2,hip:w.hip*T/2},nearSet=new Set(Object.values(SIDE[y.near]));
   return Q.map((p,i)=>HALF[i]?{...p,x:p.x-(nearSet.has(i)?1:-1)*y.dir*half[HALF[i]]*tn}:p)}
+// With the phone turned, a wide grip throws each wrist and elbow sideways in the picture. Halfway between the two
+// arms is the body's centre line, so for lifts where both hands move together it gives the true side-on arm.
+const ONE_ARM=new Set(['curl','lunge','stepup','sandbaglunge','farmers','lateral']);
+function midArms(P){const Q=P.slice();
+  for(const[a,b]of[[11,12],[13,14],[15,16]]){const A=P[a],B=P[b];if(!(A&&B)||A.v<.5||B.v<.5)continue;const wa=A.v*A.v,wb=B.v*B.v,w=wa+wb;
+    const m={x:(A.x*wa+B.x*wb)/w,y:(A.y*wa+B.y*wb)/w};Q[a]={...A,...m};Q[b]={...B,...m}}
+  return Q}
 function features(P,o={}){
   const vs=s=>KEY.reduce((a,k)=>a+fin(P[SIDE[s][k]].v,1),0);
   const s=o.side||(vs('l')>=vs('r')?'l':'r'), oth=s==='l'?'r':'l', st=o.stick||null;
@@ -327,7 +334,7 @@ function features(P,o={}){
     shFoot:footOK?face*(sh.x-mid.x)/leg:NaN,wrFoot:footOK?face*(wr.x-mid.x)/leg:NaN,
     wrLeg:face*(wr.x-lx)/femur,noseUp:(wr.y-P[0].y)/torso,wrKnee:face*(wr.x-kn.x)/leg,
     heel:footOK?(J('to').y-J('he').y)/tibia:NaN,anRaw:footOK?J('an').y:NaN,tibPx:tibia,heelB:footOKB?(K('to').y-K('he').y)/(dist(K('kn'),anB)||1):NaN,
-    sag:(hp.y-lineY)/torso,hipY:hp.y/torso,shWr:(wr.y-sh.y)/upper,foreV:Math.atan2(Math.abs(wr.x-J('el').x),Math.abs(wr.y-J('el').y))*D,shin:Math.atan2(face*(kn.x-an.x),an.y-kn.y)*D,wrSh:face*(wr.x-sh.x)/upper,neck:ang(J('ear'),sh,hp),
+    sag:(hp.y-lineY)/torso,hipY:hp.y/torso,hipSh:(hp.y-sh.y)/torso,shWr:(wr.y-sh.y)/upper,foreV:Math.atan2(Math.abs(wr.x-J('el').x),Math.abs(wr.y-J('el').y))*D,shin:Math.atan2(face*(kn.x-an.x),an.y-kn.y)*D,wrSh:face*(wr.x-sh.x)/upper,neck:ang(J('ear'),sh,hp),
     knY:kn.y/tibia,knYB:K('kn').y/tibia,anY:an.y/tibia,anYB:anB.y/tibia,hipX:hp.x/torso,
     seg:{torso:seen.sh?torso:NaN,femur:aOK?femur:NaN,tibia:aOK?tibia:NaN,arm:seen.sh&&seen.el&&seen.wr?upper+fore:NaN}};
 }
@@ -377,14 +384,23 @@ class Reps{
     return null}
 }
 
-const DEP={noseUp:['wr'],elbow:['sh','el','wr'],shFlex:['sh','el'],lean:['sh'],hip:['sh'],foreV:['el','wr'],wrLeg:['wr'],wrKnee:['wr'],wrSh:['sh','wr'],shWr:['sh','wr'],sag:['sh'],shFoot:['sh'],wrFoot:['wr'],neck:['sh']};
+const DEP={hipSh:['sh'],noseUp:['wr'],elbow:['sh','el','wr'],shFlex:['sh','el'],lean:['sh'],hip:['sh'],foreV:['el','wr'],wrLeg:['wr'],wrKnee:['wr'],wrSh:['sh','wr'],shWr:['sh','wr'],sag:['sh'],shFoot:['sh'],wrFoot:['wr'],neck:['sh']};
 function measured(f){ // copy of a frame with anything that relied on a hidden joint set to NaN
   if(f.front||!f.hidden||!f.hidden.length)return f;const m={...f},h=new Set(f.hidden);
   for(const k in DEP)if(DEP[k].some(j=>h.has(j)))m[k]=NaN;if(!f.earSeen)m.neck=NaN;return m}
+function eccTime(frames,b,down){
+  const med=a=>{const v=a.map(x=>x.s).filter(Number.isFinite).sort((p,q)=>p-q);return v.length?v[v.length>>1]:NaN};
+  const seg=down?frames.slice(0,b+1):frames.slice(b),ends=down?med(frames.slice(0,5)):med(frames.slice(-5)),lo=frames[b].s,r=ends-lo;
+  if(!(r>5)||seg.length<3)return(frames[frames.length-1].t-frames[0].t)/2000;
+  const seq=down?seg:seg.slice().reverse(); // walk from the top towards the bottom
+  const i1=seq.findIndex(x=>x.s<ends-.1*r),i2=seq.findIndex((x,i)=>i>=i1&&x.s<ends-.9*r);
+  if(i1<0||i2<0)return(frames[frames.length-1].t-frames[0].t)/2000;
+  return Math.abs(seq[i2].t-seq[i1].t)/800}
 function scoreRep(ex,frames,ctx){
   let b=0;frames.forEach((x,i)=>{if(x.s<frames[b].s)b=i});
-  const st=frames[0].s;let i0=frames.findIndex(x=>x.s<st-8);if(i0<0)i0=0;
-  const ecc=(ex.ecc==='down'?frames[b].t-frames[i0].t:frames[frames.length-1].t-frames[b].t)/1000;
+  // lowering time: from 10% to 90% of the way down, scaled to the whole movement. The very top and bottom are
+  // left out because the tracking wobbles there and a pause at the bottom shouldn't change the answer.
+  const ecc=eccTime(frames,b,ex.ecc==='down');
   const F=frames.map(x=>measured(x.f));
   const R={F,T:frames.map(x=>x.t),b,ecc,gap:frames.gap,bf:F[b],after:F.slice(b),ctx};
   const parts=ex.criteria.map(c=>{let raw;try{raw=c.score(R)}catch{raw=NaN}
@@ -732,7 +748,7 @@ function handle(res,t){
       if(yawLock){const vs=sd=>KEY.reduce((a,k)=>a+fin(P[SIDE[sd][k]].v,1),0),near=vs('l')>=vs('r')?'l':'r',far=near==='l'?'r':'l';
         yawSide={near,dir:Math.sign(P[SIDE[near].hip].x-P[SIDE[far].hip].x+P[SIDE[near].sh].x-P[SIDE[far].sh].x)||1}}
       if(yawLock&&phase!=='live')yawNote=`Camera about ${Math.round(yawLock)}° off side-on: angles corrected for it.`}
-    const yawRaw=det&&det.state==='top'?yawEst(P,W):NaN,Pc=yawLock?unYaw(P,{deg:yawLock,...yawSide},W):P,c=yawLock?Math.cos(yawLock/D):1,hx=(P[23].x+P[24].x)/2;
+    const yawRaw=det&&det.state==='top'?yawEst(P,W):NaN,Pc0=yawLock?unYaw(P,{deg:yawLock,...yawSide},W):P,Pc=yawLock&&!ONE_ARM.has(exKey)&&!ex.viewMode?midArms(Pc0):Pc0,c=yawLock?Math.cos(yawLock/D):1,hx=(P[23].x+P[24].x)/2;
     {const vsd=sd=>KEY.reduce((a,k)=>a+fin(P[SIDE[sd][k]].v,1),0),d=vsd('l')-vsd('r');
       if(!nearSide)nearSide=d>=0?'l':'r';sideAcc=clamp(sideAcc+d,-12,12);
       if(nearSide==='l'&&sideAcc<-8)nearSide='r';else if(nearSide==='r'&&sideAcc>8)nearSide='l'} // only changes if the other side stays clearly better (athlete turned round)
