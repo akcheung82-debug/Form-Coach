@@ -370,7 +370,7 @@ function lungeAllow(r){return Math.round(clamp(15+(r.femur-TYPICAL.femur)*40,8,2
 
 class Reps{
   constructor(ex){this.ex=ex;this.reset()}
-  reset(s){this.state='top';this.top=s??null;this.pre=[];this.frames=[];this.min=1e9;this.endAt=0}
+  reset(s){this.state='top';this.top=s??null;this.pre=[];this.frames=[];this.min=1e9;this.back=-1e9;this.backT=0;this.endAt=0}
   push(t,f){
     const s=this.ex.signal(f),fr={t,f,s};
     if(this.state==='top'){
@@ -378,10 +378,14 @@ class Reps{
       this.pre.push(fr);if(this.pre.length>20)this.pre.shift();
       if(s<this.top-this.ex.enter){this.state='move';this.start=this.top;this.frames=[...this.pre];this.min=s}
       return null}
-    this.frames.push(fr);this.min=Math.min(this.min,s);
+    this.frames.push(fr);if(s<this.min){this.min=s;this.back=s;this.backT=t}
+    if(s>this.back+1.5){this.back=s;this.backT=t}
     if(t-this.frames[0].t>15000){this.reset(s);return null}
     const range=this.start-this.min;
-    if(this.state==='move'&&s>=this.start-Math.max(12,.2*range)){
+    // partial reps (curls): if the arm comes most of the way back and then stops, that's the end of the rep,
+    // even though it never got back to where the set started
+    const settled=this.ex.partialEnd&&this.state==='move'&&this.back-this.min>=Math.max(this.ex.minRange*.8,.6*range)&&t-this.backT>450;
+    if(this.state==='move'&&(s>=this.start-Math.max(12,.2*range)||settled)){
       if(range<this.ex.minRange){this.reset(s);return null}
       this.state='tail';this.endAt=t+(this.ex.tail??350)}
     if(this.state==='tail'&&t>=this.endAt){const out=this.frames;out.gap=this.lastEnd?(t-this.lastEnd)/1000:NaN;this.lastEnd=t;this.reset(s);return out}
@@ -424,7 +428,8 @@ function scoreRep(ex,frames,ctx){
     lr={shift:sg('shift','fShift'),hip:sg('hipTilt','fHip'),sh:sg('shTilt','fSh'),lean:sg('lean','fLean'),wr:sg('wrTilt','fWr'),valgL:hq('valgL')-(ctx.fVL||0),valgR:hq('valgR')-(ctx.fVR||0)}}
   const hid=F.filter(f=>f.ankleEst).length/F.length,hidUp=F.filter(f=>f.hidden&&f.hidden.length).length/F.length;
   let tag=null;try{tag=ex.classify?ex.classify(R):null}catch{}
-  return{tag,total:wIn?Math.round(parts.reduce((a,p)=>a+p.pts,0)/wIn*100):0,parts,gap:frames.gap,conc,vel,lr,hid,hidUp,yaw:ctx.yaw||0,cov:wIn/ex.criteria.reduce((a,c)=>a+c.w,0)};
+  const raw=wIn?Math.round(parts.reduce((a,p)=>a+p.pts,0)/wIn*100):0;
+  return{tag,total:tag&&tag.cap!=null?Math.min(raw,tag.cap):raw,parts,gap:frames.gap,conc,vel,lr,hid,hidUp,yaw:ctx.yaw||0,cov:wIn/ex.criteria.reduce((a,c)=>a+c.w,0)};
 }
 const EX=window.EXERCISES;
 //#LOGIC-END

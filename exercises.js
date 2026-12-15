@@ -165,7 +165,15 @@ window.EXERCISES={
    {id:'lockout',label:'Stand tall between reps',w:10,score:R=>lin(mx(R.after.map(f=>({v:Math.min(f.knee,f.kneeB)})),'v'),165,145),val:R=>`knees ${r0(mx(R.after.map(f=>({v:Math.min(f.knee,f.kneeB)})),'v'))}° when standing`,cue:'Finish tall',
     fix:'Return to fully straight legs between reps.',drill:'Pause 1 s standing.'}]},
  curl:{part:'Arms',order:12,figure:{lines:[[[48,28],[48,56],[48,73],[48,90],[58,90]],[[48,28],[48,44],[60,35]]],head:[50,18],floor:92},
-  name:'Bicep curl',view:'Side-on, curling arm nearest camera',signal:f=>f.elbow,enter:25,minRange:50,ecc:'up',show:f=>`Elbow ${r0(f.elbow)}°`,
+  name:'Bicep curl',view:'Side-on, curling arm nearest camera',signal:f=>f.elbow,enter:25,minRange:30,partialEnd:true,
+  // short curls are counted and labelled (and capped) rather than ignored, so half reps show up as half reps
+  classify:R=>{const top=mn(R.F,'elbow'),bot=Math.min(mx(R.F.slice(0,6),'elbow'),mx(R.F.slice(-6),'elbow'));
+    const upShort=top>95,downShort=bot<120;
+    if(upShort&&downShort)return{label:'Partial rep',why:'only the middle of the curl',cap:40};
+    if(upShort)return{label:'Half rep',why:'didn’t curl past halfway',cap:50};
+    if(downShort)return{label:'Half rep',why:'didn’t lower past halfway',cap:50};
+    if(top>80)return{label:'Nearly',why:'not quite curled to the top',cap:75};
+    return null},ecc:'up',show:f=>`Elbow ${r0(f.elbow)}°`,
   criteria:[
    {id:'ext',label:'Full stretch at the bottom',w:25,score:R=>lin(Math.min(mx(R.F.slice(0,6),'elbow'),mx(R.F.slice(-6),'elbow')),155,130),val:R=>`elbow opens to ${r0(Math.min(mx(R.F.slice(0,6),'elbow'),mx(R.F.slice(-6),'elbow')))}°`,cue:'Straighten fully',
     fix:'Lower until the arm is nearly straight — the stretched range is where a lot of the growth comes from.',drill:'Drop the weight 10–20% and own the bottom 1/3.'},
