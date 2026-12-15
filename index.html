@@ -315,10 +315,14 @@ function features(P,o={}){
   const face=o.face||faceVote(P,s)||1;
   const femur=dist(hp,kn)||1,tibR=o.tib||.94;
   // ankle: use it only if it is visible and sits where a shin can put it; otherwise estimate it under the knee
-  const ankleOK=(a,k,f,key)=>keep(key,0,fin(a.v,1))&&a.y>k.y&&dist(a,k)/f>tibR*.6&&dist(a,k)/f<tibR*1.7;
-  const estA=(k,f)=>({x:k.x,y:k.y+f*tibR,v:0});
-  const aOK=ankleOK(J('an'),kn,femur,'an'),an=aOK?J('an'):estA(kn,femur);
-  const femB=dist(K('hip'),K('kn'))||1,bOK=ankleOK(K('an'),K('kn'),femB,'anB'),anB=bOK?K('an'):estA(K('kn'),femB);
+  // Lifts done with straight legs out behind (push-ups): a hidden ankle carries on along the thigh, and a real ankle
+  // only has to make a roughly straight leg. Everything else: the ankle sits below the knee (standing, squatting, hinging).
+  const straight=!!o.straightLegs;
+  const ankleOK=(a,k,f,key,h)=>{if(!keep(key,0,fin(a.v,1)))return false;const r=dist(a,k)/f;if(!(r>tibR*.6&&r<tibR*1.7))return false;
+    if(!straight)return a.y>k.y;const u=[k.x-h.x,k.y-h.y],w=[a.x-k.x,a.y-k.y],c=(u[0]*w[0]+u[1]*w[1])/((Math.hypot(...u)*Math.hypot(...w))||1);return c>.82}; // within ~35° of straight
+  const estA=(k,f,h)=>{if(!straight)return{x:k.x,y:k.y+f*tibR,v:0};const d=Math.hypot(k.x-h.x,k.y-h.y)||1;return{x:k.x+(k.x-h.x)/d*f*tibR,y:k.y+(k.y-h.y)/d*f*tibR,v:0}};
+  const aOK=ankleOK(J('an'),kn,femur,'an',J('hip')),an=aOK?J('an'):estA(kn,femur,J('hip'));
+  const femB=dist(K('hip'),K('kn'))||1,bOK=ankleOK(K('an'),K('kn'),femB,'anB',K('hip')),anB=bOK?K('an'):estA(K('kn'),femB,K('hip'));
   const footOK=aOK&&keep('ft',0,Math.min(fin(J('he').v,1),fin(J('to').v,1))),footOKB=bOK&&keep('ftB',0,Math.min(fin(K('he').v,1),fin(K('to').v,1)));
   const torso=dist(sh,hp)||1,tibia=dist(kn,an)||1,upper=dist(sh,J('el'))||1,fore=dist(J('el'),J('wr')),wr=J('wr');
   const mid={x:(an.x+J('to').x)/2,y:(an.y+J('to').y)/2},leg=femur+tibia;
@@ -754,7 +758,7 @@ function handle(res,t){
     {const vsd=sd=>KEY.reduce((a,k)=>a+fin(P[SIDE[sd][k]].v,1),0),d=vsd('l')-vsd('r');
       if(!nearSide)nearSide=d>=0?'l':'r';sideAcc=clamp(sideAcc+d,-12,12);
       if(nearSide==='l'&&sideAcc<-8)nearSide='r';else if(nearSide==='r'&&sideAcc>8)nearSide='l'} // only changes if the other side stays clearly better (athlete turned round)
-    f=features(Pc,{face:faceLock||vote||1,tib,side:nearSide,stick});f.vote=vote;f.yawRaw=yawRaw;
+    f=features(Pc,{face:faceLock||vote||1,tib,side:nearSide,stick,straightLegs:!!ex.straightLegs});f.vote=vote;f.yawRaw=yawRaw;
     if(yawLock&&f.est)f.est=f.est.map(([i,x,y])=>[i,hx+(x-hx)*c,y]);}
   draw(g,P,f);lastP=P;lastF=f;
   $('#hudAng').textContent=ex.show(f);

@@ -127,11 +127,11 @@ window.EXERCISES={
     fix:'Cranking the head up to look in the mirror kinks the neck. Keep a long neck, eyes on the floor a couple of metres ahead.',drill:'Make a "double chin" before each pull.'},
    W(tempo(1,.3),10)]},
  pushup:{part:'Chest',order:11,figure:{lines:[[[72,56],[44,63],[28,67],[12,71]],[[72,56],[73,67],[72,78]]],head:[81,50],floor:80},
-  name:'Push-up',view:'Side-on, phone at floor level',signal:f=>f.elbow,enter:20,minRange:30,ecc:'down',show:f=>`Elbow ${r0(f.elbow)}°`,
+  name:'Push-up',view:'Side-on, phone at floor level',straightLegs:true,signal:f=>f.elbow,enter:20,minRange:30,ecc:'down',show:f=>`Elbow ${r0(f.elbow)}°`,
   criteria:[
    {id:'depth',label:'Depth',w:30,score:R=>lin(mn(R.F,'elbow'),90,130),val:R=>`elbows ${r0(mn(R.F,'elbow'))}° at the bottom`,cue:'Chest to the floor',
     fix:'Lower until the elbows are at 90° or less — chest a fist from the floor.',drill:'Eccentric push-ups (5 s down) or hands-elevated push-ups through full range.'},
-   {id:'line',label:'Straight body line',w:30,score:R=>lin(Math.max(mx(R.F,'sag'),-mn(R.F,'sag')),.08,.22),val:R=>mx(R.F,'sag')>=-mn(R.F,'sag')?`hips sagged ${r0(mx(R.F,'sag')*100)}% of torso`:`hips piked ${r0(-mn(R.F,'sag')*100)}% of torso`,cue:R=>mx(R.F,'sag')>=-mn(R.F,'sag')?'Squeeze glutes, hips up':'Drop the hips into line',
+   {id:'line',label:'Straight body line',w:30,score:R=>lin(Math.max(q85(R.F,'sag'),-q15(R.F,'sag')),.08,.22),val:R=>q85(R.F,'sag')>=-q15(R.F,'sag')?`hips sagged ${r0(q85(R.F,'sag')*100)}% of torso`:`hips piked ${r0(-q15(R.F,'sag')*100)}% of torso`,cue:R=>q85(R.F,'sag')>=-q15(R.F,'sag')?'Squeeze glutes, hips up':'Drop the hips into line',
     fix:'Ears, shoulders, hips and ankles should stay in one line, like a moving plank.',drill:'Plank holds with glutes and quads squeezed, 3 × 30 s; then push-ups from a raised surface.'},
    {id:'lockout',label:'Full lockout',w:15,score:R=>lin(mx(R.after,'elbow'),165,145),val:R=>`elbows ${r0(mx(R.after,'elbow'))}° at the top`,cue:'Lock out at the top',
     fix:'Press all the way until the arms are straight and the shoulder blades spread.',drill:'Push-up plus: push the floor away at the top for 1 s.'},
@@ -692,6 +692,7 @@ const X=window.EXERCISES;
 const held=(R,k,b)=>{const d=R.F.map(f=>f[k]-(R.ctx[b]||0)).filter(Number.isFinite).sort((x,y)=>Math.abs(x)-Math.abs(y));return d.length?d[Math.floor((d.length-1)*.85)]:0};
 const dev=(R,k,b)=>Math.abs(held(R,k,b));
 const sgn=(R,k,b)=>held(R,k,b);
+const q15=(F,k)=>{const v=vals(F,k).sort((x,y)=>x-y);return v.length?v[Math.floor((v.length-1)*.15)]:NaN};
 const q85=(F,k)=>{const v=vals(F,k).sort((x,y)=>x-y);return v.length?v[Math.floor((v.length-1)*.85)]:NaN};
 const toward=(R,d)=>((d>0)===(R.ctx.view==='front'))?'left':'right';
 const lowSide=(R,d)=>toward(R,-d);
