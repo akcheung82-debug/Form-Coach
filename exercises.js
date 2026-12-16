@@ -73,6 +73,9 @@ const vals=(F,k)=>F.map(f=>f[k]).filter(Number.isFinite);
 const spread=(F,k)=>{const v=vals(F,k).sort((a,b)=>a-b);if(v.length<5)return NaN;const q=p=>v[Math.round((v.length-1)*p)];return q(.9)-q(.1)}; // range without the odd glitchy frame
 const mx=(F,k)=>{const v=vals(F,k);return v.length?Math.max(...v):NaN}, mn=(F,k)=>{const v=vals(F,k);return v.length?Math.min(...v):NaN};
 // ignores frames where a value couldn't be measured (e.g. foot hidden); NaN if none
+// Rowing ratio: at steady rates the recovery should take about twice as long as the drive, but as the stroke rate
+// rises the recovery has to shorten, so at sprint rates (36+ a minute) about 1.2× is good rowing.
+const rowAim=R=>{const spm=Number.isFinite(R.gap)&&R.gap>.8&&R.gap<6?60/R.gap:24;return 2-.8*Math.max(0,Math.min(1,(spm-24)/12))};
 const mxF=(F,k)=>{const v=F.map(f=>f[k]).filter(Number.isFinite);return v.length?Math.max(...v):NaN};
 // Heel lift, cross-checked with the ankle. When the heel really comes up, the foot pivots on the ball
 // and the ankle rises with it. The tracker sometimes "tips" the foot instead (heel point slides up the
@@ -300,7 +303,7 @@ window.EXERCISES={
     fix:'Bending the arms early wastes the legs. Arms are hooks until the handle passes the knees.',drill:'Hang off the handle: straight-arm legs-only drive.'},
    {id:'draw',label:'Handle to the lower ribs',w:10,score:R=>lin(mn(R.after,'elbow'),95,130),val:R=>`elbows close to ${r0(mn(R.after,'elbow'))}°`,cue:'Draw to the ribs',
     fix:'Finish with the handle at the lower ribs, elbows past the body.',drill:'Arms-only drill.'},
-   {id:'ratio',label:'Ratio: quick drive, slow recovery',w:10,score:R=>{const d=(R.T[R.b+iMax(R.after,'knee')]-R.T[R.b])/1000||.01;return lin(R.ecc/d,1.6,.8)},val:R=>{const d=(R.T[R.b+iMax(R.after,'knee')]-R.T[R.b])/1000||.01;return `recovery ${(R.ecc/d).toFixed(1)}× the drive (aim 2×)`},cue:'Slow down the slide',
+   {id:'ratio',label:'Ratio: quick drive, slow recovery',w:10,score:R=>{const d=(R.T[R.b+iMax(R.after,'knee')]-R.T[R.b])/1000||.01,a=rowAim(R);return lin(R.ecc/d,.8*a,.4*a)},val:R=>{const d=(R.T[R.b+iMax(R.after,'knee')]-R.T[R.b])/1000||.01;return `recovery ${(R.ecc/d).toFixed(1)}× the drive (aim ${rowAim(R).toFixed(1)}× at ${Number.isFinite(R.gap)&&R.gap>.8?Math.round(60/R.gap)+' strokes a minute':'this rate'})`},cue:'Slow down the slide',
     fix:'Rushing the recovery cuts your rest and your length. Aim for the recovery to take about twice as long as the drive.',drill:'Rate-capped pieces: 20 spm at a strong pace.'}]},
 
  skierg:{efficiency:m=>{const t=[];
