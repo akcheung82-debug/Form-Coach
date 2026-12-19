@@ -223,6 +223,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
     <div class="note" id="progNote" hidden></div>
     <div hidden>
     </div>
+    <section id="rvWrap" hidden class="panel" style="margin-top:20px"><h3 style="margin:0">Slow-motion review</h3><p class="small mut" style="margin:6px 0 10px">Replay the set at ½× or ¼×, step frame by frame, see the joint angles, compare the best and worst rep, and save a frame or clip for the client.</p><button class="btn red" id="rvOpen">▶ Open slow-motion review</button></section>
     <p class="note" id="vidBusy" hidden></p>
     <section id="vidWrap" hidden>
       <h2 style="margin-top:24px">Your set on video</h2>
@@ -255,6 +256,7 @@ button:focus-visible,.ex:focus-visible{outline:3px solid var(--red);outline-offs
 <script src="body.js"></script>
 <script src="anatomy.js"></script>
 <script src="mp4fix.js"></script>
+<script src="review.js"></script>
 <script type="module">
 {
 //#LOGIC-START
@@ -429,7 +431,7 @@ function scoreRep(ex,frames,ctx){
   const hid=F.filter(f=>f.ankleEst).length/F.length,hidUp=F.filter(f=>f.hidden&&f.hidden.length).length/F.length;
   let tag=null;try{tag=ex.classify?ex.classify(R):null}catch{}
   const raw=wIn?Math.round(parts.reduce((a,p)=>a+p.pts,0)/wIn*100):0;
-  return{tag,total:tag&&tag.cap!=null?Math.min(raw,tag.cap):raw,parts,gap:frames.gap,conc,vel,lr,hid,hidUp,yaw:ctx.yaw||0,cov:wIn/ex.criteria.reduce((a,c)=>a+c.w,0)};
+  return{t0:frames[0].t,tb:frames[b].t,t1:frames[frames.length-1].t,tag,total:tag&&tag.cap!=null?Math.min(raw,tag.cap):raw,parts,gap:frames.gap,conc,vel,lr,hid,hidUp,yaw:ctx.yaw||0,cov:wIn/ex.criteria.reduce((a,c)=>a+c.w,0)};
 }
 const EX=window.EXERCISES;
 //#LOGIC-END
@@ -478,7 +480,7 @@ renderGrid();
 $('#grid').addEventListener('click',e=>{const b=e.target.closest('.ex');if(!b)return;pick(b.dataset.k)});
 
 function showErr(t){const el=$('#err');el.textContent=t;el.hidden=!t}
-function screen(id){for(const s of['home','live','results','client','next'])$('#'+s).hidden=s!==id;window.scrollTo(0,0)}
+function screen(id){for(const s of['home','live','results','client','next','review'])if($('#'+s))$('#'+s).hidden=s!==id;window.scrollTo(0,0)}
 function say(t){if(S.voice!=='on'||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.05;speechSynthesis.speak(u)}catch{}}
 function msg(t,cls=''){const m=$('#msg');m.textContent=t;m.className='msg '+cls}
 
@@ -680,6 +682,7 @@ const inFrame=L=>[0,11,12,23,24,27,28].every(i=>L[i]&&L[i].x>.02&&L[i].x<.98&&L[
 async function start(m,file){
   ex=sessionEx(EX[exKey]);passby=!!(ex.travel&&S.film==='pass');passStart=0;lastSeen=0;
   mode=m;reps=[];lastRep=null;cal=new Cal();det=new Reps(ex);smooth=null;
+  for(const r0 of[rv,curRv])if(r0&&!(multi&&multi.done.some(x=>x.rv===r0)))dropReview(r0);rv=null;curRv=null;$('#rvWrap').hidden=true;
   resetStick();phase=m==='live'?'setup':'cal';selfMode=false;liveAt=0;setupBar(m==='live');shown=0;goAt=0;flash=null;faceLock=0;yawLock=null;yawSide=null;yawNote='';lastP=null;$('#count').hidden=true;if(rec)stopRec(false);
   timed=(ex.group==='hyrox')&&!passby;dur=+S.dur;endAt=null;warned=false;$('#hudTime').hidden=!timed;$('#hudTime').textContent=fmtT(dur);
   $('#hudEx').textContent=ex.name+(ex.viewMode?` · ${ex.viewMode}`:'')+(multi?` (${multi.i+1}/${multi.steps.length})`:'');$('#hudAng').textContent=client()?client().name:'Guest';$('#hudReps').textContent=(timed||passby||S.target==='test')?'0':`0/${S.target}`;$('#hudUnit').textContent=ex.unit||'reps';$('#hudScore').textContent='–';$('#flip').hidden=m!=='live';
@@ -765,7 +768,7 @@ function handle(res,t){
       if(nearSide==='l'&&sideAcc<-8)nearSide='r';else if(nearSide==='r'&&sideAcc>8)nearSide='l'} // only changes if the other side stays clearly better (athlete turned round)
     f=features(Pc,{face:faceLock||vote||1,tib,side:nearSide,stick,straightLegs:!!ex.straightLegs});f.vote=vote;f.yawRaw=yawRaw;
     if(yawLock&&f.est)f.est=f.est.map(([i,x,y])=>[i,hx+(x-hx)*c,y]);}
-  draw(g,P,f);lastP=P;lastF=f;
+  draw(g,P,f);lastP=P;lastF=f;reviewFrame(t,P,f);
   $('#hudAng').textContent=ex.show(f);
   if(phase==='setup'){const ok=inFrame(L)&&f.vis>=.5;
     msg(ok?'Good position, whole body in shot. Tap Start (or the 10 s timer).':ex.viewMode?`Stand square-on (${ex.viewMode==='front'?'facing the phone':'back to the phone'}), whole body in shot`:'Turn side-on with the whole body in shot, head to feet',ok?'good':'');return}
@@ -798,7 +801,27 @@ function ctxNow(){const r=ratiosNow();return{allow:squatAllow(r),allowL:lungeAll
 const rc=document.createElement('canvas'),rg=rc.getContext('2d');
 let rec=null,chunks=[],recBlob=null,recUrl=null,recType='',lastP=null,lastF=null,flash=null;
 function recMime(){if(!window.MediaRecorder)return null;return['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(m=>{try{return MediaRecorder.isTypeSupported(m)}catch{return false}})||null}
+// ── slow-motion review: a clean copy of the set (no overlay) plus the joints of every frame, kept only on this phone ──
+let rv=null,cleanRec=null,cleanChunks=[];
+function startReview(){
+  if(rv&&rv.active)return;
+  rv={active:true,mode,key:exKey,name:ex.name,view:ex.viewMode||'',ecc:ex.ecc,part:ex.part||'',frames:[],reps:[],w:cv.width,h:cv.height,t0:mode==='file'?0:performance.now(),blob:null,url:null};
+  if(mode==='file'){rv.url=video.currentSrc||video.src;return}
+  if(stream&&window.MediaRecorder){const mime=recMime();if(mime)try{cleanChunks=[];cleanRec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5e6});
+    cleanRec.ondataavailable=e=>{if(e.data&&e.data.size)cleanChunks.push(e.data)};cleanRec.start(1000);rv.type=mime.split(';')[0];rv.t0=performance.now()}catch(e){console.warn('review copy unavailable',e);cleanRec=null}}}
+function stopReview(){return new Promise(res=>{const r=rv;if(!r||!r.active)return res(r);r.active=false;
+  if(r.mode==='file'||!cleanRec||cleanRec.state==='inactive'){cleanRec=null;return res(r)}
+  cleanRec.onstop=async()=>{const b=cleanChunks.length?new Blob(cleanChunks,{type:r.type}):null;cleanRec=null;cleanChunks=[];
+    if(b){r.blob=window.FormCoachMP4?await window.FormCoachMP4.fixBlob(b).catch(()=>b):b;r.url=URL.createObjectURL(r.blob)}res(r)};
+  try{cleanRec.stop()}catch{cleanRec=null;res(r)}})}
+function dropReview(r){if(r&&r.blob&&r.url){try{URL.revokeObjectURL(r.url)}catch{}r.url=null;r.blob=null}}
+function reviewFrame(t,P,f){
+  if((!rv||!rv.active)&&mode==='file'&&phase==='live'&&!(rv&&rv.done))startReview();
+  if(!rv||!rv.active)return;const w=cv.width||1,h=cv.height||1;
+  rv.frames.push({t:t-rv.t0,P:P.map(p=>[Math.round(p.x/w*1e4)/1e4,Math.round(p.y/h*1e4)/1e4,Math.round(fin(p.v,0)*100)/100]),
+    f:{side:f.side,front:!!f.front,est:f.est&&f.est.map(([i,x,y])=>[i,x/w,y/h]),hideFoot:f.hideFoot,hidIdx:f.hidIdx}})}
 function startRec(){
+  startReview();
   if(S.rec!=='on'||rec||!rc.captureStream)return;const mime=recMime();if(!mime)return;
   try{compose(0);const st=rc.captureStream(30);chunks=[];recType=mime.split(';')[0];
     rec=new MediaRecorder(st,{mimeType:mime,videoBitsPerSecond:4e6});rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};rec.start(1000)}catch(e){console.warn('recording unavailable',e);rec=null}}
@@ -877,6 +900,7 @@ function testCheck(t){
   return false}
 function onRep(r){
   reps.push(r);lastRep=r;
+  if(rv&&rv.active)rv.reps.push({t0:r.t0-rv.t0,tb:r.tb-rv.t0,t1:r.t1-rv.t0,total:r.total,tag:r.tag?r.tag.label:null});
   if(rirOn()&&reps.length>=2)r.rir=estRIR(reps);
   $('#hudReps').textContent=(timed||passby||S.target==='test')?`${reps.length}`:`${reps.length}/${S.target}`;$('#hudScore').textContent=r.total;
   const tagN=reps.filter(x=>x.tag).length;$('#hudUnit').textContent=(ex.unit||'reps')+(tagN?` · ${tagN} not full`:'');
@@ -892,6 +916,7 @@ function onRep(r){
 
 function stop(){run=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.pause();try{wake&&wake.release()}catch{}wake=null}
 function finish(){
+  const rvP=stopReview();
   if(passby&&passStart){timed=true;endAt=lastSeen;dur=Math.max(1,Math.round((lastSeen-passStart)/1000))}
   if(cal&&cal.n>=30){const r=cal.ratios();if(Object.values(r).every(Number.isFinite))setRatios(r);
     if(ex.viewMode){const h=cal.get('wHip'),w=cal.get('wSh');if(h>.25&&h<.9&&w>.4&&w<1.2)setRatios({wHip:h,wSh:w})}}
@@ -899,7 +924,8 @@ function finish(){
   const c0=client();if(c0&&sessionRec){c0.history.unshift(sessionRec);if(c0.history.length>1000)c0.history.length=1000;saveDB()}
   renderProps();
   $('#vidWrap').hidden=true;
-  if(multi){const st={view:multi.steps[multi.i],ex,exKey,reps:reps.slice(),lastRep,yawLock,cal,timed,dur,passby,coach:coachData,blob:null,ratios:ratiosNow(),measured:!!(cal&&cal.n>=15)};multi.done.push(st);
+  rvP.then(r=>{if(r){r.done=true}if(!multi){curRv=r;showReviewBtn(r)}});
+  if(multi){const st={view:multi.steps[multi.i],ex,exKey,reps:reps.slice(),lastRep,yawLock,cal,timed,dur,passby,coach:coachData,blob:null,ratios:ratiosNow(),measured:!!(cal&&cal.n>=15)};multi.done.push(st);rvP.then(r=>{st.rv=r;if(multi&&multi.tab==='all')showReviewBtn(null)});
     if(multi.i>=multi.steps.length-1){multiFinal();const m0=multi;(rec&&coachData&&S.cards!=='off'?playCards():Promise.resolve()).then(()=>stopRec(true)).then(b=>{st.blob=b;if(multi===m0&&multi.tab==='all')showMultiVideo()})}
     else{stopRec(true).then(b=>{st.blob=b});showNext()}
     return}
@@ -909,7 +935,7 @@ function finish(){
 let multi=null;
 const VNAME={side:'Side',back:'Back',front:'Front'};
 const viewHow=(v,e)=>v==='side'?`Side-on: ${e.view}`:`${v==='back'?'Back to the phone':'Facing the phone'}, ${String(e.front.view).replace(/^square-on,?\s*/,'')}`;
-function endMulti(){if(multi){S.target=multi.prevTarget;multi=null}$('#viewTabs').hidden=true;$('#saveAll').hidden=true}
+function endMulti(){if(multi){S.target=multi.prevTarget;multi.done.forEach(x=>{if(x.rv&&x.rv!==curRv)dropReview(x.rv)});multi=null}$('#viewTabs').hidden=true;$('#saveAll').hidden=true}
 function showNext(){const st=multi.done[multi.done.length-1],nv=multi.steps[multi.i+1],e=EX[multi.k];screen('next');
   $('#nxStep').textContent=`${e.name} · view ${multi.i+1} of ${multi.steps.length} done`;
   $('#nxDone').textContent=`${VNAME[st.view]} view: ${st.coach?st.coach.total+'/100':'no reps seen'}`;
@@ -945,7 +971,7 @@ function showTab(t){multi.tab=t;$('#viewTabs').querySelectorAll('button').forEac
   if(t==='all'){renderCombined();showMultiVideo();return}
   const st=multi.done.filter(s=>!s.skipped)[+t];if(!st)return;
   ({ex,exKey,reps,lastRep,yawLock,cal,timed,dur,passby}=st);const keep=S.target;S.target=multi.reps;results();S.target=keep;
-  $('#critsH').hidden=$('#chipsH').hidden=false;$('#saveAll').hidden=true;showVideo(st.blob);if(!st.blob&&st.coach)$('#vidNote').textContent=''}
+  $('#critsH').hidden=$('#chipsH').hidden=false;$('#saveAll').hidden=true;showVideo(st.blob);if(!st.blob&&st.coach)$('#vidNote').textContent='';showReviewBtn(st.rv||null)}
 function renderCombined(){const d=multi.combined;screen('results');$('#critsH').hidden=false;$('#chipsH').hidden=true;$('#chips').innerHTML='';
   ['#lrWrap','#effortWrap','#effWrap','#buildWrap'].forEach(q=>$(q).hidden=true);
   {const sd=multi.done.find(x=>x.view==='side'&&x.coach);if(sd)renderBuild(sd.ex,sd.reps,sd.ratios,sd.measured)}
@@ -962,7 +988,7 @@ function renderCombined(){const d=multi.combined;screen('results');$('#critsH').
   coachData=d;
   summaryText=(d.client?d.client+' · ':'')+`${EX[multi.k].name}, 3 views: ${d.total}/100 (${d.sub})\n${d.lines.join(' ')}`+(d.good.length?`\n\nGood: ${d.good.map(g=>g.label).join(', ')}`:'')
     +(d.lr.length?`\n\nLeft vs right:\n${d.lr.join('\n')}`:'')+(d.fixes.length?`\n\nHow to improve:\n`+d.fixes.map((f,i)=>`${i+1}. ${f.cue} (${f.view} view). ${f.fix}${f.drill?` Drill: ${f.drill}`:''}`).join('\n'):'')}
-function showMultiVideo(){const vs=multi.done.filter(s=>s.blob);if(!vs.length){showVideo(null);return}
+function showMultiVideo(){showReviewBtn(null);const vs=multi.done.filter(s=>s.blob);if(!vs.length){showVideo(null);return}
   showVideo(vs[vs.length-1].blob);$('#saveAll').hidden=vs.length<2;
   $('#vidNote').textContent=`This is the last view${S.cards!=='off'?', with the coaching notes for all 3 views at the end':''}. Tap a view above to watch the others.`}
 $('#saveAll').onclick=async()=>{const vs=multi?multi.done.filter(s=>s.blob):[];if(!vs.length)return;const d=new Date(),day=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
@@ -971,6 +997,11 @@ $('#saveAll').onclick=async()=>{const vs=multi?multi.done.filter(s=>s.blob):[];i
   for(const f of files){const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,400))}
   $('#vidNote').textContent='Saved to your Downloads.'};
 $('#finish').onclick=finish;
+let curRv=null;
+function showReviewBtn(r){if(r!==undefined)curRv=r;const ok=!!(curRv&&curRv.url&&curRv.frames.length);$('#rvWrap').hidden=!ok}
+$('#rvOpen').onclick=()=>{if(!curRv||!curRv.url)return;
+  window.FormCoachReview.open(curRv,{key:curRv.key,exName:curRv.name,view:curRv.view,ecc:curRv.ecc,part:curRv.part})};
+window.FormCoachReview&&window.FormCoachReview.init({draw,SIDE,screen,back:()=>{screen('results')}});
 
 // ── coaching notes: slides added to the end of the video, and a one-page coaching card image ──
 const rirTxt=l=>{const n=String(l).replace('~','');return `about ${n} ${n==='1'?'rep':'reps'} left in the tank`};
