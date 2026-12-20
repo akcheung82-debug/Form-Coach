@@ -299,6 +299,7 @@ function unYaw(P,y,w=WIDTHS){
   return Q.map((p,i)=>HALF[i]?{...p,x:p.x-(nearSet.has(i)?1:-1)*y.dir*half[HALF[i]]*tn}:p)}
 // With the phone turned, a wide grip throws each wrist and elbow sideways in the picture. Halfway between the two
 // arms is the body's centre line, so for lifts where both hands move together it gives the true side-on arm.
+const PAIRED=k=>!ONE_ARM.has(k)&&!ex.straightLegs&&ex.group!=='hyrox'&&!['burpee','c2fburpee','situp','legcurl','legext','hipthrust','pullup','pulldown'].includes(k);
 const ONE_ARM=new Set(['curl','lunge','stepup','sandbaglunge','farmers','lateral']);
 function midArms(P){const Q=P.slice();
   for(const[a,b]of[[11,12],[13,14],[15,16]]){const A=P[a],B=P[b];if(!(A&&B)||A.v<.5||B.v<.5)continue;const wa=A.v*A.v,wb=B.v*B.v,w=wa+wb;
@@ -323,8 +324,11 @@ function features(P,o={}){
   const ankleOK=(a,k,f,key,h)=>{if(!keep(key,0,fin(a.v,1)))return false;const r=dist(a,k)/f;if(!(r>tibR*.6&&r<tibR*1.7))return false;
     if(!straight)return a.y>k.y;const u=[k.x-h.x,k.y-h.y],w=[a.x-k.x,a.y-k.y],c=(u[0]*w[0]+u[1]*w[1])/((Math.hypot(...u)*Math.hypot(...w))||1);return c>.82}; // within ~35° of straight
   const estA=(k,f,h)=>{if(!straight)return{x:k.x,y:k.y+f*tibR,v:0};const d=Math.hypot(k.x-h.x,k.y-h.y)||1;return{x:k.x+(k.x-h.x)/d*f*tibR,y:k.y+(k.y-h.y)/d*f*tibR,v:0}};
-  const aOK=ankleOK(J('an'),kn,femur,'an',J('hip')),an=aOK?J('an'):estA(kn,femur,J('hip'));
-  const femB=dist(K('hip'),K('kn'))||1,bOK=ankleOK(K('an'),K('kn'),femB,'anB',K('hip')),anB=bOK?K('an'):estA(K('kn'),femB,K('hip'));
+  const aOK=ankleOK(J('an'),kn,femur,'an',J('hip')),aBorrow=!aOK&&!!o.paired&&ankleOK(K('an'),kn,femur,'anX',J('hip')),an=aOK?J('an'):aBorrow?{x:K('an').x,y:K('an').y,v:0}:estA(kn,femur,J('hip'));
+  // Feet side by side (squats, hinges, presses): the far leg mirrors the near one. A far knee that wanders off the near
+  // knee, or a far ankle that can't be seen, is put back with the near one instead of guessed straight under the knee.
+  const paired=!!o.paired,knFar=K('kn'),kbBad=paired&&(fin(knFar.v,1)<.5||dist(knFar,kn)>femur*.35),knB=kbBad?{x:kn.x,y:kn.y,v:0}:knFar;
+  const femB=dist(K('hip'),knB)||1,bOK=!kbBad&&ankleOK(K('an'),knB,femB,'anB',K('hip')),anB=bOK?K('an'):paired?{x:an.x,y:an.y,v:0}:estA(knB,femB,K('hip'));
   const footOK=aOK&&keep('ft',0,Math.min(fin(J('he').v,1),fin(J('to').v,1))),footOKB=bOK&&keep('ftB',0,Math.min(fin(K('he').v,1),fin(K('to').v,1)));
   const torso=dist(sh,hp)||1,tibia=dist(kn,an)||1,upper=dist(sh,J('el'))||1,fore=dist(J('el'),J('wr')),wr=J('wr');
   const mid={x:(an.x+J('to').x)/2,y:(an.y+J('to').y)/2},leg=femur+tibia;
@@ -332,8 +336,8 @@ function features(P,o={}){
   // wrist distance in front of the leg (thigh line above the knee, shin line below), in thigh lengths: needs no foot
   const seg=wr.y<kn.y?[hp,kn]:[kn,an],lx=seg[0].x+(seg[1].x-seg[0].x)*((wr.y-seg[0].y)/((seg[1].y-seg[0].y)||1));
   const hidJ=['sh','el','wr'].filter(k=>!seen[k]);
-  return{side:s,face,vis:vs(s)/KEY.length,footOK,footOKB,ankleEst:!aOK,hidden:hidJ,hidIdx:hidJ.map(k=>SIDE[s][k]),earSeen:seen.ear,est:[...(!aOK?[[SIDE[s].an,an.x,an.y]]:[]),...(!bOK?[[SIDE[oth].an,anB.x,anB.y]]:[])],hideFoot:[...(footOK?[]:[SIDE[s].he,SIDE[s].to]),...(footOKB?[]:[SIDE[oth].he,SIDE[oth].to])],
-    knee:ang(hp,kn,an),kneeB:ang(K('hip'),K('kn'),anB),hip:ang(sh,hp,kn),
+  return{side:s,face,vis:vs(s)/KEY.length,footOK,footOKB,ankleEst:!aOK,hidden:hidJ,hidIdx:hidJ.map(k=>SIDE[s][k]),earSeen:seen.ear,est:[...(!aOK?[[SIDE[s].an,an.x,an.y]]:[]),...(kbBad?[[SIDE[oth].kn,knB.x,knB.y]]:[]),...(!bOK?[[SIDE[oth].an,anB.x,anB.y]]:[])],hideFoot:[...(footOK?[]:[SIDE[s].he,SIDE[s].to]),...(footOKB?[]:[SIDE[oth].he,SIDE[oth].to])],
+    knee:ang(hp,kn,an),kneeB:ang(K('hip'),knB,anB),hip:ang(sh,hp,kn),
     elbow:ang(sh,J('el'),wr),shFlex:ang(hp,sh,J('el')),
     lean:Math.atan2(face*(sh.x-hp.x),hp.y-sh.y)*D,
     thigh:Math.asin(clamp((kn.y-hp.y)/femur,-1,1))*D,
@@ -766,7 +770,7 @@ function handle(res,t){
     {const vsd=sd=>KEY.reduce((a,k)=>a+fin(P[SIDE[sd][k]].v,1),0),d=vsd('l')-vsd('r');
       if(!nearSide)nearSide=d>=0?'l':'r';sideAcc=clamp(sideAcc+d,-12,12);
       if(nearSide==='l'&&sideAcc<-8)nearSide='r';else if(nearSide==='r'&&sideAcc>8)nearSide='l'} // only changes if the other side stays clearly better (athlete turned round)
-    f=features(Pc,{face:faceLock||vote||1,tib,side:nearSide,stick,straightLegs:!!ex.straightLegs});f.vote=vote;f.yawRaw=yawRaw;
+    f=features(Pc,{face:faceLock||vote||1,tib,side:nearSide,stick,straightLegs:!!ex.straightLegs,paired:PAIRED(exKey)});f.vote=vote;f.yawRaw=yawRaw;
     if(yawLock&&f.est)f.est=f.est.map(([i,x,y])=>[i,hx+(x-hx)*c,y]);}
   draw(g,P,f);lastP=P;lastF=f;reviewFrame(t,P,f);
   $('#hudAng').textContent=ex.show(f);
