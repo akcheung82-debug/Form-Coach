@@ -124,19 +124,29 @@ function angleSet(fr,P){
 
 function label(c,x,y,txt,sz,col='#fff'){c.font=`700 ${sz}px Inter,sans-serif`;const w=c.measureText(txt).width,p=sz*.35;
   c.fillStyle='rgba(0,0,0,.72)';c.beginPath();c.roundRect?c.roundRect(x-p,y-sz*.85,w+p*2,sz*1.25,sz*.3):c.rect(x-p,y-sz*.85,w+p*2,sz*1.25);c.fill();c.fillStyle=col;c.fillText(txt,x,y)}
-function drawAngles(c,list,bx){const sz=Math.max(13,Math.min(c.canvas.width,c.canvas.height)/34),T=p=>({x:p.x*bx.k+bx.ox,y:p.y*bx.k+bx.oy});
+// Labels are placed after all the lines are drawn, each one nudged up or down until it no longer overlaps a label
+// already placed (the knee and shin readings sit close together at the bottom of a squat).
+function placeLabels(c,Q){const boxes=[],W=c.canvas.width,Hh=c.canvas.height,hit=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
+  for(const q of Q){c.font=`700 ${q.sz}px Inter,sans-serif`;const w=c.measureText(q.txt).width+q.sz*.7,h=q.sz*1.25,gap=h*1.12;
+    let x0=q.right?q.x:q.x-w;x0=Math.max(2,Math.min(W-w-2,x0));let best=null;
+    for(let k=0;k<12&&!best;k++){const dy=(k%2?1:-1)*Math.ceil(k/2)*gap,y=q.y+dy,b={x:x0,y:y-q.sz*.85,w,h};
+      if(b.y<2||b.y+h>Hh-2)continue;if(!boxes.some(o=>hit(b,o)))best={b,y}}
+    if(!best)best={b:{x:x0,y:q.y-q.sz*.85,w,h},y:q.y};boxes.push(best.b);label(c,x0+q.sz*.35,best.y,q.txt,q.sz,q.col)}}
+function drawAngles(c,list,bx){const sz=Math.max(13,Math.min(c.canvas.width,c.canvas.height)/34),T=p=>({x:p.x*bx.k+bx.ox,y:p.y*bx.k+bx.oy}),Q=[];
   c.lineWidth=Math.max(2,sz/6);c.textBaseline='alphabetic';
   for(const m of list){
     if(m.type==='j'){const a=T(m.a),b=T(m.b),cc=T(m.c),r=sz*2.2,a1=Math.atan2(a.y-b.y,a.x-b.x),a2=Math.atan2(cc.y-b.y,cc.x-b.x);
       let d=a2-a1;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
       c.strokeStyle='#ffd23f';c.beginPath();c.arc(b.x,b.y,r,a1,a1+d,d<0);c.stroke();
-      const mid=a1+d/2;label(c,b.x+Math.cos(mid)*r*1.45-sz*1.2,b.y+Math.sin(mid)*r*1.45+sz*.4,`${m.name} ${Math.round(m.val)}°`,sz,'#ffd23f')}
+      const mid=a1+d/2,lx=b.x+Math.cos(mid)*r*1.45;Q.push({x:lx,y:b.y+Math.sin(mid)*r*1.45+sz*.4,right:Math.cos(mid)>=0,txt:`${m.name} ${Math.round(m.val)}°`,sz,col:'#ffd23f'})}
     else if(m.type==='v'){const t=T(m.top),b=T(m.bot),L=Math.hypot(t.x-b.x,t.y-b.y)*.6;
       c.setLineDash([sz*.4,sz*.35]);c.strokeStyle='rgba(120,220,255,.9)';c.beginPath();c.moveTo(b.x,b.y);c.lineTo(b.x,b.y-L);c.stroke();c.setLineDash([]);
       const a0=-Math.PI/2,a1=Math.atan2(t.y-b.y,t.x-b.x),r=L*.55;c.beginPath();c.arc(b.x,b.y,r,a0,a1,a1<a0);c.stroke();
-      label(c,b.x+(t.x>b.x?sz*.6:-sz*7),b.y-L-sz*.3,`${m.name} ${Math.round(m.val)}° from upright`,sz*.9,'#78dcff')}
+      Q.push({x:b.x+(t.x>b.x?sz*.6:-sz*.6),y:b.y-L*.55,right:t.x>b.x,txt:`${m.name} ${Math.round(m.val)}° from upright`,sz:sz*.9,col:'#78dcff'})}
     else if(m.type==='t'){const a=T(m.a),b=T(m.b);c.strokeStyle='#ffd23f';c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();
-      label(c,(a.x+b.x)/2+sz,(a.y+b.y)/2-sz*.6,`${m.name} tilt ${m.val.toFixed(1)}°`,sz*.9,'#ffd23f')}}}
+      Q.push({x:(a.x+b.x)/2+sz,y:(a.y+b.y)/2-sz*.6,right:true,txt:`${m.name} tilt ${m.val.toFixed(1)}°`,sz:sz*.9,col:'#ffd23f'})}}
+  // joint angles first: they matter most, so they keep their spot and the reference angles move around them
+  placeLabels(c,Q.filter(q=>q.col==='#ffd23f').concat(Q.filter(q=>q.col!=='#ffd23f')))}
 function drawMarks(c,bx){const sz=Math.max(13,Math.min(c.canvas.width,c.canvas.height)/34),T=p=>({x:p.x*bx.k+bx.ox,y:p.y*bx.k+bx.oy});
   c.lineWidth=Math.max(2,sz/6);
   for(const m of [...marks,...(pts.length?[{kind:tool,p:pts,partial:true}]:[])]){const P=m.p.map(T);
