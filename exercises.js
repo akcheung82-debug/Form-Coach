@@ -100,7 +100,7 @@ const tempo=(good,bad)=>({id:'tempo',label:'Control on the way down',w:0,score:R
 const W=(c,w)=>({...c,w});
 
 window.EXERCISES={
- squat:{part:'Legs',order:1,figure:{lines:[[[50,32],[30,58],[58,61],[50,86],[63,88]],[[50,32],[61,42],[67,35]],[[36,32],[66,32]]],head:[52,23],floor:92,thin:[2]},
+ squat:{part:'Legs',order:1,armsIdle:true,figure:{lines:[[[50,32],[30,58],[58,61],[50,86],[63,88]],[[50,32],[61,42],[67,35]],[[36,32],[66,32]]],head:[52,23],floor:92,thin:[2]},
   name:'Squat',view:'Side-on, phone at hip height',signal:f=>f.knee,enter:20,minRange:30,ecc:'down',show:f=>`Knee ${r0(f.knee)}° · Lean ${r0(f.lean)}°`,
   criteria:[
    {id:'depth',label:'Depth',w:30,score:R=>lin(mn(R.F,'thigh'),5,30),val:R=>{const x=mn(R.F,'thigh');return x<=0?`${r0(-x)}° below parallel`:`${r0(x)}° above parallel`},cue:'Sit deeper',

@@ -819,7 +819,7 @@ function reviewFrame(t,P,f){
   if((!rv||!rv.active)&&mode==='file'&&phase==='live'&&!(rv&&rv.done))startReview();
   if(!rv||!rv.active)return;const w=cv.width||1,h=cv.height||1;
   rv.frames.push({t:t-rv.t0,P:P.map(p=>[Math.round(p.x/w*1e4)/1e4,Math.round(p.y/h*1e4)/1e4,Math.round(fin(p.v,0)*100)/100]),
-    f:{side:f.side,front:!!f.front,est:f.est&&f.est.map(([i,x,y])=>[i,x/w,y/h]),hideFoot:f.hideFoot,hidIdx:f.hidIdx}})}
+    f:{side:f.side,front:!!f.front,est:f.est&&f.est.map(([i,x,y])=>[i,x/w,y/h]),hideFoot:f.hideFoot,hidIdx:f.hidIdx,noArms:!!ex.armsIdle}})}
 function startRec(){
   startReview();
   if(S.rec!=='on'||rec||!rc.captureStream)return;const mime=recMime();if(!mime)return;
@@ -864,14 +864,15 @@ $('#saveVid').onclick=async()=>{
   $('#vidNote').textContent='Saved to your Downloads.';
 };
 function draw(g,P,f,k=1,ox=0,oy=0){
+  const noArms=f.noArms!=null?f.noArms:!!(ex&&ex.armsIdle),ARMX=noArms?new Set([13,14,15,16,17,18,19,20,21,22]):null;
   if((f.est&&f.est.length)||(f.hideFoot&&f.hideFoot.length)){P=P.slice();for(const[i,x,y]of f.est||[])P[i]={x,y,v:1};for(const i of f.hideFoot||[])P[i]={...P[i],v:0}}
   const lw=Math.max(3,g.canvas.width/180),act=new Set(f.front?[...Object.values(SIDE.l),...Object.values(SIDE.r)]:Object.values(SIDE[f.side]));
   if(k!==1||ox||oy)P=P.map(p=>({x:p.x*k+ox,y:p.y*k+oy,v:p.v}));
   g.lineCap='round';
-  for(const[a,b]of BONES){if(P[a].v<.3||P[b].v<.3)continue;const on=act.has(a)&&act.has(b);
+  for(const[a,b]of BONES){if(P[a].v<.3||P[b].v<.3||(ARMX&&(ARMX.has(a)||ARMX.has(b))))continue;const on=act.has(a)&&act.has(b);
     g.strokeStyle=on?'#ff3b55':'rgba(255,255,255,.55)';g.lineWidth=on?lw*1.6:lw;g.beginPath();g.moveTo(P[a].x,P[a].y);g.lineTo(P[b].x,P[b].y);g.stroke()}
   const estSet=new Set([...(f.est||[]).map(e=>e[0]),...(f.hidIdx||[])]);
-  for(const i of[0,...BONES.flat()]){if(estSet.has(i)){g.strokeStyle='#ffd23f';g.lineWidth=lw*.8;g.beginPath();g.arc(P[i].x,P[i].y,lw*1.6,0,7);g.stroke();continue}if(P[i].v<.3)continue;g.fillStyle=act.has(i)?'#fff':'rgba(255,255,255,.7)';g.beginPath();g.arc(P[i].x,P[i].y,act.has(i)?lw*1.4:lw,0,7);g.fill()}
+  for(const i of[0,...BONES.flat()]){if(ARMX&&ARMX.has(i))continue;if(estSet.has(i)){g.strokeStyle='#ffd23f';g.lineWidth=lw*.8;g.beginPath();g.arc(P[i].x,P[i].y,lw*1.6,0,7);g.stroke();continue}if(P[i].v<.3)continue;g.fillStyle=act.has(i)?'#fff':'rgba(255,255,255,.7)';g.beginPath();g.arc(P[i].x,P[i].y,act.has(i)?lw*1.4:lw,0,7);g.fill()}
 }
 
 // ── effort: reps in reserve from how much the lifting speed drops ──
